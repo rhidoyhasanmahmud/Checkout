@@ -1,38 +1,43 @@
 pragma circom 2.0.0;
 
 include "../../node_modules/circomlib/circuits/poseidon.circom";
+include "../../node_modules/circomlib/circuits/comparators.circom";
 
-/// Intent: 
-/// 0: Register and Transfer
-/// 1 2 3... : For future features
-
+// Public signals, in order: commitment, tag, wallet, digestLo, digestHi.
+// Solidity reconstructs the full 256-bit operation digest from calldata/state.
 template PinVerification() {
-    // Private inputs
-    signal input pin;       // User's private pin
+    signal input pin;
+    signal input deviceSecret;
+    signal input wallet;
+    signal input digestLo;
+    signal input digestHi;
+    signal output commitment;
+    signal output tag;
 
-    // Public inputs
-    signal input walletAddress;     // Optional identity anchor
-    signal input intent;            // The intent of this operation
-    signal input credential_hash;   // Poseidon(walletAddress, pin, intent)
-    signal input nonce;             // Anti-replay
-    signal input result_hash;       // Expected result: Poseidon(credential_hash, nonce)
+    component pinBits = Num2Bits(20);
+    pinBits.in <== pin;
+    component sixDigits = LessThan(20);
+    sixDigits.in[0] <== pin;
+    sixDigits.in[1] <== 1000000;
+    sixDigits.out === 1;
+    component keyBits = Num2Bits(128);
+    keyBits.in <== deviceSecret;
+    component empty = IsZero();
+    empty.in <== deviceSecret;
+    empty.out === 0;
 
-    // Step 1: Hash (walletAddress, pin, salt)
-    component innerHasher = Poseidon(3);
-    innerHasher.inputs[0] <== walletAddress;
-    innerHasher.inputs[1] <== pin;
-    innerHasher.inputs[2] <== intent;
+    component credential = Poseidon(3);
+    credential.inputs[0] <== wallet;
+    credential.inputs[1] <== pin;
+    credential.inputs[2] <== deviceSecret;
+    commitment <== credential.out;
 
-    // Step 2: Constrain that it matches credential_hash
-    innerHasher.out === credential_hash;
-
-    // Step 3: Hash credential_hash with nonce
-    component finalHasher = Poseidon(2);
-    finalHasher.inputs[0] <== credential_hash;
-    finalHasher.inputs[1] <== nonce;
-
-    // Step 4: Constrain final result
-    finalHasher.out === result_hash;
+    component operation = Poseidon(4);
+    operation.inputs[0] <== commitment;
+    operation.inputs[1] <== deviceSecret;
+    operation.inputs[2] <== digestLo;
+    operation.inputs[3] <== digestHi;
+    tag <== operation.out;
 }
 
-component main { public [walletAddress, intent, credential_hash, nonce, result_hash] } = PinVerification();
+component main { public [wallet, digestLo, digestHi] } = PinVerification();

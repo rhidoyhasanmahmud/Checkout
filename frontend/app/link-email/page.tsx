@@ -2,6 +2,7 @@
 
 import { useDynamicContext } from "@dynamic-labs/sdk-react-core";
 import { useMemo, useState } from "react";
+import { bindEmail } from "@/lib/checkout";
 import { useRouter } from "next/navigation";
 
 export default function LinkEmail() {
@@ -27,95 +28,13 @@ export default function LinkEmail() {
       if (!canConfirm) return;
       setLoading(true);
       setError("");
-      // Hash email as bytes32 (keccak256 of lowercase trimmed string)
-      const normalized = email1.trim().toLowerCase();
-      // keccak256 in browser: use SubtleCrypto is not available; ask backend to hash or use a tiny helper
-      // For simplicity here, call a small helper API that computes keccak256
-      const hRes = await fetch("/api/util/keccak", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data: normalized }),
-      });
-      const hJson = await hRes.json();
-      const emailHashHex = hJson?.hash as `0x${string}`;
-
-      // Ask the user's wallet to sign EIP-712 typed data (real signature by wallet owner)
-      const deadline = Math.floor(Date.now() / 1000) + 15 * 60; // 15 min
-      // Fetch current EIP-712 nonce from contract
-      const nonceRes = await fetch("/api/email/nonce", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ walletAddress }),
-      });
-      const nonceJson = await nonceRes.json();
-      const currentNonce: string = nonceJson?.nonce ?? "0";
-      const verifyingContract = nonceJson?.verifyingContract as
-        | `0x${string}`
-        | undefined;
-      if (!verifyingContract) {
-        throw new Error("Missing verifying contract address");
-      }
-
-      const typedData = {
-        domain: {
-          name: "EmailDomainVerifier",
-          version: "1",
-          chainId: 421614,
-          verifyingContract,
-        },
-        types: {
-          EIP712Domain: [
-            { name: "name", type: "string" },
-            { name: "version", type: "string" },
-            { name: "chainId", type: "uint256" },
-            { name: "verifyingContract", type: "address" },
-          ],
-          SetEmail: [
-            { name: "wallet", type: "address" },
-            { name: "emailHash", type: "bytes32" },
-            { name: "nonce", type: "uint256" },
-            { name: "deadline", type: "uint256" },
-          ],
-        },
-        primaryType: "SetEmail",
-        message: {
-          wallet: walletAddress,
-          emailHash: emailHashHex,
-          nonce: Number(currentNonce),
-          deadline,
-        },
-      } as const;
-      // dynamic labs exposes an ethers-like provider on window.ethereum; use the raw JSON-RPC
-      const sig = await (
-        window as unknown as {
-          ethereum: {
-            request: (args: {
-              method: string;
-              params: unknown[];
-            }) => Promise<string>;
-          };
-        }
-      ).ethereum.request({
-        method: "eth_signTypedData_v4",
-        params: [walletAddress, JSON.stringify(typedData)],
-      });
-      const signature = sig as `0x${string}`;
-
-      const res = await fetch("/api/email/set-hash", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          walletAddress,
-          emailHashHex,
-          deadline: String(deadline),
-          signature,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to link email");
-      setTxHash(data.hash as string);
-    } catch {
-      setError("Something went wrong.");
+      if (!/^[!-~]+@[a-zA-Z0-9.-]+$/.test(email1.trim()))
+        throw new Error("Enter an ASCII email address.");
+      setTxHash(await bindEmail(primaryWallet, email1));
+      setEmail1("");
+      setEmail2("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not bind mailbox.");
     } finally {
       setLoading(false);
     }
@@ -126,12 +45,10 @@ export default function LinkEmail() {
       <main className="mx-auto max-w-3xl px-6 py-12">
         <div className="space-y-6">
           <div className="text-center space-y-2">
-            <h2 className="text-3xl font-bold text-gray-900">
-              Link email (optional)
-            </h2>
+            <h2 className="text-3xl font-bold text-gray-900">Link email (optional)</h2>
             <p className="text-gray-600">
-              Your email hash will be set on-chain by the backend key after you
-              sign.
+              Approve a device-blinded mailbox commitment from your wallet. You will need the same
+              browser for a PIN reset.
             </p>
           </div>
 
@@ -152,9 +69,7 @@ export default function LinkEmail() {
             />
           </div>
 
-          {error && (
-            <div className="text-center text-sm text-red-600">{error}</div>
-          )}
+          {error && <div className="text-center text-sm text-red-600">{error}</div>}
           {txHash && (
             <div className="text-center">
               <a

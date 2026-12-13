@@ -1,3 +1,4 @@
+-- Historical v1 schema only. Do not provision this table for Checkout v2.
 -- Supabase schema for face ↔ wallet mapping (JSONB embeddings, optional email hash)
 
 -- Table stores a single, averaged face embedding per wallet.

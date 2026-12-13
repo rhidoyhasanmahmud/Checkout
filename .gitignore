@@ -18,3 +18,15 @@ docs/
 node_modules/
 mermaid_code/
 info.txt
+
+/zk/build/
+/frontend/public/zk/
+/frontend/public/human/
+/frontend/mock_data/
+/evaluation/private/
+/addresses.txt
+*.wtns
+*.tsbuildinfo
+.env.local
+/frontend/lib/contracts.ts
+__pycache__/

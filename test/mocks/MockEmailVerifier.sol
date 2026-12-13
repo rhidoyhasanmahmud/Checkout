@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import {IEmailDomainVerifier} from "../../src/interfaces/IEmailProofVerifier.sol";
+// Test double for the email proof boundary. Never used by DeployAll.
+contract MockEmailVerifier {
+    mapping(address => bytes32) public walletToEmailHash;
+    mapping(address => uint256) public nonces;
+    mapping(address => mapping(bytes32 => bool)) public approved;
 
-contract MockEmailVerifier is IEmailDomainVerifier {
-    mapping(address => bool) public verified;
-
-    function setVerified(address wallet, bool isVerified) external {
-        verified[wallet] = isVerified;
+    function setEmailHash(bytes32 binding) external {
+        walletToEmailHash[msg.sender] = binding;
+        ++nonces[msg.sender];
     }
 
-    function getWalletToEmailVerified(
-        address wallet
-    ) external view returns (bool) {
-        return verified[wallet];
+    function approve(address wallet, bytes32 challenge) external {
+        approved[wallet][challenge] = true;
     }
 }

@@ -1,4 +1,7 @@
 [profile.default]
+via_ir = true
+optimizer = true
+solc_version = "0.8.28"
 src = "src"
 out = "out"
 libs = ["lib", "dependencies"]

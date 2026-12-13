@@ -3,160 +3,100 @@ pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
 import {Registry} from "../src/Registry.sol";
+import {PinProof, Payment} from "../src/interfaces/IRegistry.sol";
 import {MockVerifier} from "./mocks/MockVerifier.sol";
 import {MockEmailVerifier} from "./mocks/MockEmailVerifier.sol";
+import {MockUSDC} from "./mocks/MockUSDC.sol";
 
-contract RegistryProofTest is Test {
-    Registry private registry;
-    MockVerifier private verifier;
-    MockEmailVerifier private emailVerifier;
+abstract contract ProtocolFixture is Test {
+    Registry internal registry;
+    MockVerifier internal verifier;
+    MockEmailVerifier internal email;
+    MockUSDC internal usdc;
+    uint256 internal constant KEY = 0xabc;
+    address internal user;
+    PinProof internal proof;
+    uint256 internal deadline;
 
-    uint256 private wallet = uint256(uint160(address(0xBEEF)));
-    uint256 private intentRegister = 0; // register / recover
-    uint256 private intentTransfer = 1; // transfer
-    uint256 private credentialHash = 12345;
-    uint256 private nonceA = 111;
-    uint256 private nonceB = 222;
-    uint256 private resultHash = 67890;
-
-    // Dummy proof parameters (unused by mock)
-    uint[2] private pA = [uint(0), uint(0)];
-    uint[2][2] private pB = [[uint(0), uint(0)], [uint(0), uint(0)]];
-    uint[2] private pC = [uint(0), uint(0)];
-
-    function setUp() public {
+    function setUp() public virtual {
+        user = vm.addr(KEY);
         verifier = new MockVerifier(true);
-        emailVerifier = new MockEmailVerifier();
-        registry = new Registry(address(verifier), address(emailVerifier));
+        email = new MockEmailVerifier();
+        usdc = new MockUSDC();
+        registry = new Registry(address(verifier), address(email), address(usdc));
+        deadline = block.timestamp + 2 minutes;
+        proof.commitment = 10;
+        vm.startPrank(user);
+        registry.register(proof, deadline);
+        email.setEmailHash(bytes32(uint256(42)));
+        vm.stopPrank();
+    }
+}
+
+contract RegistryProofTest is ProtocolFixture {
+    function testRegistrationCannotOverwrite() public {
+        vm.expectRevert(Registry.InvalidCredential.selector);
+        vm.prank(user);
+        registry.register(proof, deadline);
     }
 
-    function testRegisterAcceptsValidProof() public {
-        verifier.setShouldVerify(true);
-        registry.register(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegister,
-            credentialHash,
-            nonceA,
-            resultHash
-        );
-
-        assertEq(
-            registry.getCredentialHash(wallet),
-            credentialHash,
-            "credential hash stored"
-        );
-        assertTrue(registry.getUsedNonce(wallet, nonceA), "nonce marked used");
-    }
-
-    function testRegisterRejectsTamperedProof() public {
+    function testRegistrationFailsWithoutProof() public {
         verifier.setShouldVerify(false);
-        vm.expectRevert(Registry.Registry__InvalidProof.selector);
-        registry.register(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegister,
-            credentialHash,
-            nonceA,
-            resultHash
-        );
+        vm.expectRevert(Registry.InvalidProof.selector);
+        registry.register(proof, deadline);
+        assertEq(registry.nextNonce(address(this)), 0);
     }
 
-    function testNonceReusePreventionOnRegister() public {
-        // Simulate a previously used nonce before any registration, so
-        // registration should hit NonceAlreadyUsed (not AlreadyRegistered)
-        registry.useNonce(wallet, nonceA);
-        vm.expectRevert(Registry.Registry__NonceAlreadyUsed.selector);
-        registry.register(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegister,
-            credentialHash,
-            nonceA,
-            resultHash
-        );
-    }
-
-    function testProofReplayRejected() public {
-        // Emulate a replay attempt by pre-marking the nonce as used for this wallet
-        registry.useNonce(wallet, nonceA);
-        vm.expectRevert(Registry.Registry__NonceAlreadyUsed.selector);
-        registry.register(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegister,
-            credentialHash,
-            nonceA,
-            resultHash
-        );
-    }
-
-    function testUsedNonceBlocksRegardlessOfCredentialHash() public {
-        // Nonce usage is independent of credential hash value
-        registry.useNonce(wallet, nonceA);
-        vm.expectRevert(Registry.Registry__NonceAlreadyUsed.selector);
-        registry.register(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegister,
-            credentialHash + 1,
-            nonceA,
-            resultHash
-        );
-    }
-
-    function testRecoverRequiresEmailVerification() public {
+    function testResetIsSingleUseAndCannotBeSubstituted() public {
+        proof.commitment = 11;
+        bytes32 challenge = registry.recoveryChallenge(user, 11, deadline);
+        email.approve(user, challenge);
+        vm.startPrank(user);
+        vm.expectRevert(Registry.NotApproved.selector);
+        registry.recover(proof, deadline + 1);
+        proof.commitment = 12;
+        vm.expectRevert(Registry.NotApproved.selector);
+        registry.recover(proof, deadline);
+        proof.commitment = 11;
+        verifier.setShouldVerify(false);
+        vm.expectRevert(Registry.InvalidProof.selector);
+        registry.recover(proof, deadline);
+        assertEq(registry.nextNonce(user), 1);
         verifier.setShouldVerify(true);
-        // First register
-        registry.register(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegister,
-            credentialHash,
-            nonceA,
-            resultHash
-        );
+        registry.recover(proof, deadline);
+        assertEq(registry.commitmentOf(user), 11);
+        assertEq(registry.nextNonce(user), 2);
+        assertNotEq(registry.recoveryChallenge(user, 11, deadline), challenge);
+        vm.expectRevert(Registry.InvalidCredential.selector);
+        registry.recover(proof, deadline);
+        vm.stopPrank();
+    }
 
-        // Attempt recover without verification
-        vm.expectRevert(Registry.Registry__NotVerified.selector);
-        registry.recover(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegister,
-            credentialHash,
-            nonceB,
-            resultHash
-        );
+    function testBindingChangeCancelsResetEvenAfterRestoration() public {
+        proof.commitment = 99;
+        email.approve(user, registry.recoveryChallenge(user, 99, deadline));
+        vm.startPrank(user);
+        email.setEmailHash(bytes32(uint256(45)));
+        email.setEmailHash(bytes32(uint256(42)));
+        vm.expectRevert(Registry.NotApproved.selector);
+        registry.recover(proof, deadline);
+        vm.stopPrank();
+    }
 
-        // Mark verified and recover
-        emailVerifier.setVerified(registry.uintToAddress(wallet), true);
-        registry.recover(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegister,
-            credentialHash,
-            nonceB,
-            resultHash
-        );
-        assertTrue(
-            registry.getUsedNonce(wallet, nonceB),
-            "recovery nonce consumed"
-        );
+    function testExpiredResetCannotBeUsed() public {
+        proof.commitment = 11;
+        email.approve(user, registry.recoveryChallenge(user, 11, deadline));
+        vm.warp(deadline);
+        vm.expectRevert(Registry.InvalidDeadline.selector);
+        vm.prank(user);
+        registry.recover(proof, deadline);
+    }
+
+    function testUnregisteredCallerCannotUseApprovalForAnotherWallet() public {
+        proof.commitment = 11;
+        email.approve(user, registry.recoveryChallenge(user, 11, deadline));
+        vm.expectRevert(Registry.InvalidCredential.selector);
+        registry.recover(proof, deadline);
+        assertEq(registry.commitmentOf(user), 10);
     }
 }

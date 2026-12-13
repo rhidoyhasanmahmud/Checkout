@@ -4,7 +4,7 @@ This SUS measures overall usability of the end-to-end system that enables:
 
 - Face-based identification and checkout with a 6‑digit PIN proof
 - On-chain token transfer via delegation
-- Email-based account recovery (linking + DKIM verification → PIN reset)
+- Email-assisted reset of a forgotten PIN using the enrolled browser and connected wallet
 
 Administer SUS after participants attempt the three workflows below.
 
@@ -13,8 +13,8 @@ Administer SUS after participants attempt the three workflows below.
 ### Participant Instructions
 
 1. Complete these workflows without external help:
-   - Onboarding: face capture → set 6‑digit PIN → complete registration
-   - Payment: identify with face → enter PIN → send payment
+   - Onboarding: face capture → set 6‑digit PIN → complete registration → verify delegation
+   - Payment: local face check → review merchant and amount → enter PIN → confirm receipt
    - Recovery: link email → complete DKIM/verification → reset PIN
 2. For each statement, select one choice from 1 to 5:
    - 1 = Strongly Disagree
@@ -60,3 +60,16 @@ Example:
 Target thresholds (project goals):
 
 - Mean satisfaction ≥ 4/5 and SUS ≥ 70
+
+
+### Researcher workflow
+
+Use a fresh, de-identified CSV outside source control. Include participant_id and q1 through q10. Each item must be an integer from 1 to 5. The script rejects incomplete or duplicate participants. The historical CSV is a template of unknown provenance. It cannot serve as verified new data.
+
+```sh
+python3 evaluation/analyze.py sus evaluation/private/responses.csv
+python3 evaluation/analyze.py interval 30 30
+python3 evaluation/analyze.py interval 0 30
+```
+
+Score complete rows without rounding individual results. Report the distribution, mean and sample SD. Item responses support individual scores in 2.5-point increments. A group mean can fall between increments. Record whether each task required assistance, the failure stage, elapsed time and the reason for any exclusion. Keep the participant workflow denominator separate from repeated technical checks. A timing summary cannot establish reliability.

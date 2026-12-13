@@ -1,10 +1,9 @@
 // Generate realistic mock embeddings dataset for biometric evaluation.
-// - Reads a base embedding from a JSON file (e.g. scripts/base-embedding.json)
 // - Creates multiple users with samples around distinct centroids
 // - Creates impostor samples far from enrolled centroids
 //
 // Usage:
-//   node scripts/generate-embeddings.js --out ./biometric_data --users 5 --samples 30 --impostors 10 --base scripts/base-embedding.json
+//   node scripts/generate-embeddings.js --out ./biometric_data --users 5 --samples 30 --impostors 10
 //
 // Notes:
 // - All vectors are L2-normalized; cosine similarity is stable.
@@ -21,7 +20,6 @@ function parseArgs() {
     users: 10,
     samples: 40,
     impostors: 50,
-    baseFile: "scripts/base-embedding.json",
     seed: 1337,
     centroidShift: 0.78, // separation between users
     genuineStd: 0.02, // realistic noise for genuine
@@ -47,7 +45,6 @@ function parseArgs() {
     else if (k === "--users") out.users = Number(v);
     else if (k === "--samples") out.samples = Number(v);
     else if (k === "--impostors") out.impostors = Number(v);
-    else if (k === "--base") out.baseFile = v;
     else if (k === "--seed") out.seed = Number(v);
     else if (k === "--centroidShift") out.centroidShift = Number(v);
     else if (k === "--genuineStd") out.genuineStd = Number(v);
@@ -120,7 +117,7 @@ function shiftVector(vec, magnitude, rand) {
 function generate() {
   const cfg = parseArgs();
   const rand = makeRand(cfg.seed || 1337);
-  const base = JSON.parse(fs.readFileSync(path.resolve(cfg.baseFile), "utf-8"));
+  const base = Array.from({ length: 1024 }, () => rand() - 0.5);
   const dim = base.length;
   const baseNorm = l2norm(base);
 

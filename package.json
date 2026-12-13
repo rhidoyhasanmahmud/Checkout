@@ -1,29 +1,32 @@
 {
   "name": "checkout",
   "version": "1.0.0",
-  "description": "**Foundry is a blazing fast, portable and modular toolkit for Ethereum application development written in Rust.**",
-  "homepage": "https://github.com/cqlyj/Checkout#readme",
+  "description": "Testnet checkout with local PIN proofs and EIP-7702 delegation",
+  "homepage": "https://github.com/rhidoyhasanmahmud/Checkout#readme",
   "bugs": {
-    "url": "https://github.com/cqlyj/Checkout/issues"
+    "url": "https://github.com/rhidoyhasanmahmud/Checkout/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cqlyj/Checkout.git"
+    "url": "git+https://github.com/rhidoyhasanmahmud/Checkout.git"
   },
   "license": "ISC",
-  "author": "",
   "type": "commonjs",
-  "main": "index.js",
-  "directories": {
-    "lib": "lib",
-    "test": "test"
-  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "make test",
+    "benchmark": "make benchmark",
+    "zk:build": "bash zk/build.sh"
   },
   "dependencies": {
+    "circom2": "0.2.22",
     "circomlib": "^2.0.5",
-    "circomlibjs": "^0.1.7",
-    "fs": "^0.0.1-security"
-  }
+    "snarkjs": "0.7.6",
+    "viem": "2.38.5"
+  },
+  "devDependencies": {
+    "@foundry-rs/anvil": "1.7.1",
+    "@foundry-rs/cast": "1.7.1",
+    "@foundry-rs/forge": "1.7.1"
+  },
+  "private": true
 }

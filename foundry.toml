@@ -9,11 +9,14 @@ remappings = [
     # Resolve nested project's imports when building from repo root
     "vlayer-0.1.0=email_recovery/dependencies/vlayer-1.5.1-nightly-20251020-b84a901b51aac170c55042366a1bc2c2ae96148f/src",
     "risc0-ethereum-3.0.0=email_recovery/dependencies/risc0-ethereum-3.0.0",
-    "forge-std=email_recovery/dependencies/forge-std-1.9.4/src",
+    "forge-std/=lib/forge-std/src/",
     "forge-std-1.9.4/src=email_recovery/dependencies/forge-std-1.9.4/src"
 ]
 
-viaIR = true
+via_ir = true
+optimizer = true
+evm_version = "prague"
+solc_version = "0.8.28"
 
 fs_permissions = [
    {access ="write", path ="./addresses.txt"},
