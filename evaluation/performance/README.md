@@ -1,169 +1,37 @@
-### Performance & Gas Benchmarks - How to Run
+# Measurement protocol
 
-This folder only contains documentation. All benchmark scripts live alongside existing code:
+Run from the project root after installation, circuit generation and tests.
 
-- Proof/off-chain benches: `backend/scripts/perf/*`
-- On-chain, gas, E2E benches: `frontend/scripts/perf/*`
-
-Use Node 18+.
-
-### Prerequisites
-
-- ZK backend running (for proof generation):
-  - Configure `frontend/.env.local` for Supabase and ZK artifacts paths (backend reads it).
-  - Build circuit artifacts (once):
-    - `make compile setup-key generate-key` (generates `zk/outputs/*`)
-  - Start backend:
-    - `node backend/src/server.js` (or `npm --prefix backend run start`)
-- RPC and wallet (for on-chain / E2E):
-  - Uses `frontend/.env.local`:
-    - `ARBITRUM_SEPOLIA_RPC_URL`, `REGISTRY_PRIVATE_KEY`, `REGISTRY_CONTRACT_ADDRESS`
-    - Optional delegation: `EIP7702_AUTHORITY_ADDRESS`, `NEXT_PUBLIC_PAYMENT_TOKEN_ADDRESS`
-- Wallet + PIN for proof generation:
-  - Uses `NEXT_PUBLIC_MERCHANT_ADDRESS` and PIN `123456` by default (override via flags if needed)
-
----
-
-### 1) Proof Generation Time
-
-Measure Groth16 proof generation latency over multiple runs.
-
-Run:
-
-```bash
-cd backend
-npm i
-npm run perf:proof
+```sh
+make benchmark
+python3 evaluation/analyze.py performance evaluation/performance/anvil.json
 ```
 
-Output includes per-run ms, median, and p95. Targets:
+The first command creates a new isolated Anvil process and writes the completed run to `evaluation/private/local.json`. The second command independently summarizes the checked-in [reference run](anvil.json). Both use [the same analysis](../analyze.py). A failed assertion or timeout aborts a run. Check the exit status and timestamp before reading any existing output. A benchmark attempt during development timed out waiting for a block notification. That attempt was discarded. The reference protocol directly queries the transaction receipt, waits 10 ms between missing receipts and fails after 30 s. No partial rows are pooled.
 
-- Median < 1000 ms
-- 95th < 2000 ms
+## Reference run
 
----
+The figures below come from the checked-in JSON. The shared host was also running other build and verification tasks. These timings describe that run and cannot characterize public network latency.
 
-### 2) Verification Latency
+| Measurement | n | Median ms | p95 ms | Median gas |
+| --- | ---: | ---: | ---: | ---: |
+| Local proof | 100 | 344.98 | 615.66 | — |
+| Separate off-chain verification | 100 | 10.12 | 27.00 | — |
+| Payment preparation through receipt | 100 | 367.48 | 660.78 | 279,027 |
+| Registration transaction | 100 | 16.94 | 27.25 | 291,914 |
+| Designation and check | 100 | 15.40 | 18.29 | 36,885 |
+| Mailbox binding | 100 | 13.84 | 16.05 | 67,633 |
+| Reset with mock evidence | 100 | 14.07 | 16.64 | 271,245 |
+| Repeated reset, reverted | 100 | 13.68 | 17.66 | 34,370 |
 
-#### Off-chain (snarkjs)
+## What was measured
 
-Runs `snarkjs.groth16.verify` repeatedly.
+* The reference run uses Node, the single-threaded snarkjs prover, an in-memory WASM and key, a loopback RPC, Anvil Prague with automining, demo tokens and disposable keys. See the JSON environment block for CPU, OS, software, network, start time and artifact hashes. The shared host does not guarantee isolated CPU or network scheduling.
+* `samples` contains 100 consecutive payments by one registered wallet after five warm-ups. Each gets a new nonce and proof. The first stage reads state and prepares inputs. The second computes the proof. Submission includes conversion to Solidity, local signing and RPC submission. Receipt time ends at the first observed successful receipt. The total uses the same start and stop points. The independent verification timer starts afterward. Its duration is excluded from the total.
+* `lifecycle` contains 100 fresh test wallets after five warm-ups. Each transaction measurement includes signing, submission and receipt. Delegation also includes authorization and the post-transaction designation check. Registration and reset proof generation, funding and test fixture setup are outside these times. Binding uses the actual email-binding contract. Reset uses a **mock approval**. The reverted case resubmits the completed reset. No real DNS, mail delivery, DKIM proving, or email proof verification is timed.
+* The top-level `gas` values are individual smoke observations. Use the per-row distributions for comparisons. Gas is in EVM gas units. The sponsor limits a payment to 400,000 gas as a demo budget. This does not estimate rollup data fees or validate a production cost target.
+* The analysis uses the ordinary median, arithmetic mean, sample standard deviation and nearest-rank p95 only when n ≥ 100. It verifies every payment decomposition before aggregation. The observations share a host and execution order. Interpret the percentiles descriptively.
 
-Run:
+## External replication
 
-```bash
-cd backend
-npm run perf:verify
-```
-
-Or reuse existing files:
-
-```bash
-node backend/scripts/perf/offchain-verify-bench.js \
-  --vk zk/outputs/verification_key.json \
-  --proof zk/proofs/proof.json \
-  --public zk/proofs/public.json \
-  --runs 50
-```
-
-Target: < 100 ms.
-
-#### On-chain (block inclusion time)
-
-Measures time from tx submission to inclusion. Defaults use `frontend/.env.local`.
-
-```bash
-cd frontend
-npm i
-npm run perf:onchain
-```
-
-Optional: pass flags to override env (also records gas):
-
-```bash
-node scripts/perf/onchain-verify-bench.js \
-  --delegation 0xDELEGATION --to 0xRECIPIENT --token 0xUSDC --amount 1000000
-```
-
-Target: inclusion < 5000 ms.
-
----
-
-### 3) End-to-End Latency (capture → confirmation)
-
-Breaks down: capture, proof gen, submission, confirmation.
-
-Run:
-
-```bash
-cd frontend
-npm run perf:e2e
-```
-
-Target: ≤ 8000 ms total user-perceived latency.
-
-Notes:
-
-- `--captureMs` simulates camera capture latency (set to your measured average if available).
-- The submission and confirmation are measured separately by sending the tx directly (not via Next.js API which waits for confirmation).
-
----
-
-### 4) Gas Cost Analysis
-
-Recommended: measure on a local Anvil to avoid network variance.
-
-1. Start Anvil:
-
-```bash
-anvil --port 8545
-```
-
-2. Run gas script (deploys verifier/registry/delegation/mocks and executes flows):
-
-```bash
-cd frontend
-npm run perf:gas -- --rpc http://127.0.0.1:8545 --privateKey 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
-```
-
-It prints gasUsed for:
-
-- Registry.register()
-- Delegation.agree() (proof verification + transfer)
-- Registry.recover()
-
-Targets:
-
-- Proof verification ≤ 450,000 gas
-- Delegated transactions ≤ 400,000 gas
-
-EmailDomainVerifier.verify():
-
-- Not included in the automated script because it requires the vlayer prover path to satisfy the `onlyVerified` modifier.
-- To measure it, run the vlayer example flow in `email_recovery/vlayer` (it already submits `verify` on-chain) and record `receipt.gasUsed`. If you want a fully automated path here, ping me and I’ll wire a minimal harness using `CustomFakeProofVerifier` to satisfy the modifier.
-
----
-
-### Tips & Troubleshooting
-
-- If proof generation fails:
-  - Ensure `zk/outputs/pinVerification.wasm` and `.zkey` exist (see Makefile targets).
-  - Ensure Supabase envs in `frontend/.env.local` are set and backend can reach the DB.
-- If on-chain calls fail:
-  - Verify you have funds on the provided key and correct chain RPC.
-  - Double-check addresses: `--registry`, `--delegation`, token `--amount` fits token decimals.
-- If you prefer npm scripts:
-  - From `frontend/`: `npm run perf:onchain`, `npm run perf:gas`, `npm run perf:e2e` (pass flags after `--`).
-
----
-
-### Outputs
-
-All scripts print structured JSON with medians/p95 (for latency) or gas used (for gas).
-You can pipe to files and compare runs:
-
-```bash
-npm run perf:proof --prefix backend > proof-gen.json
-npm run perf:verify --prefix backend > verify-offchain.json
-npm run perf:onchain --prefix frontend > onchain.json
-```
+Record the commit, artifact hashes, block, `arbOSVersion`, contract bytecode, RPC region, wallet and browser versions, hardware, load, warm-up policy, failed submissions and confirmation depth. Run `node script/network.mjs` to capture network metadata. Provision new demo accounts and an explicit transaction budget separately. Use one monotonic clock for browser capture, local match, proof generation, relay round trip and displayed receipt. Log the first included block and the chosen finality criterion separately. Use the same timing boundaries for baselines. Separate a participant's time to compose and send email from DNS, proof and on-chain times. The local experiment supplies no browser-camera or public testnet latency estimates.

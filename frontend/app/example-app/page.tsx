@@ -1,5 +1,11 @@
 "use client";
 
+import { useDynamicContext } from "@dynamic-labs/sdk-react-core";
+import { encodeFunctionData, getAddress, parseEventLogs } from "viem";
+import { context, installed, prove, reader, required } from "@/lib/checkout";
+import { delegationAbi } from "@/lib/contracts";
+import { loadProfile } from "@/lib/device";
+import { cosine, threshold } from "@/lib/match.mjs";
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -31,10 +37,8 @@ export default function ExampleApp() {
   const [checkingOut, setCheckingOut] = useState(false);
   const [message, setMessage] = useState("");
   const [showScanner, setShowScanner] = useState(false);
-  const [identifiedWallet, setIdentifiedWallet] = useState<
-    `0x${string}` | null
-  >(null);
-  const [similarity, setSimilarity] = useState<number | null>(null);
+  const [identifiedWallet, setIdentifiedWallet] = useState<`0x${string}` | null>(null);
+  const { primaryWallet } = useDynamicContext();
   const [pin, setPin] = useState<string>("");
   const [txHash, setTxHash] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
@@ -70,7 +74,7 @@ export default function ExampleApp() {
         const p = items.find((i) => i.id === c.id);
         return sum + (p ? p.priceCents * c.qty : 0);
       }, 0),
-    [cart, items]
+    [cart, items],
   );
 
   async function onCheckout() {
@@ -88,119 +92,77 @@ export default function ExampleApp() {
 
   const FaceCapture = useMemo(
     () =>
-      dynamic(
-        () =>
-          import("@/components/face/FaceCapture").then((m) => m.FaceCapture),
-        { ssr: false }
-      ),
-    []
+      dynamic(() => import("@/components/face/FaceCapture").then((m) => m.FaceCapture), { ssr: false }),
+    [],
   );
 
-  async function handleCaptured(args: {
-    embedding: number[];
-    embeddingDim: number;
-    modelVersion: string;
-  }) {
+  async function handleCaptured({ embedding }: { embedding: number[] }) {
     try {
-      setMessage("Identifying face...");
-      const res = await fetch("/api/face/identify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ embedding: args.embedding }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Identify failed");
-      const sim =
-        typeof data?.similarity === "number" ? (data.similarity as number) : null;
-      setSimilarity(sim);
-      const hasMatch = !!data?.match;
-      const meetsThreshold = typeof sim === "number" ? sim >= 0.8 : false;
-      if (!hasMatch || !meetsThreshold) {
-        // Do not set wallet if below threshold; show retry UI instead
+      if (!primaryWallet) throw new Error("Connect the enrolled wallet.");
+      const wallet = getAddress(primaryWallet.address);
+      const c = await context(wallet);
+      const profile = await loadProfile(c.profile);
+      if (cosine(embedding, profile.embedding) < threshold) {
         setIdentifiedWallet(null);
         setNoWalletFound(true);
-        setMessage("");
         return;
       }
-      setNoWalletFound(false);
-      setIdentifiedWallet(data.match as `0x${string}`);
+      setIdentifiedWallet(wallet);
       setMessage("");
-    } catch (e: unknown) {
-      setMessage((e as { message?: string })?.message || "Identify failed");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Local match failed.");
     }
   }
 
-  function usdCentsToUsdcUnits(cents: number): string {
-    // USDC has 6 decimals; cents has 2 decimals -> multiply by 10^(6-2) = 10000
-    const units = Number(Math.max(0, cents)) * 10000;
-    return String(units);
-  }
-
   async function onPay() {
+    if (!identifiedWallet || submitting) return;
+    setSubmitting(true);
+    setModalError("");
     try {
-      if (!identifiedWallet) throw new Error("No wallet identified");
-      const normalizedPin = pin.trim();
-      if (!/^\d{6}$/.test(normalizedPin))
-        throw new Error("Enter a 6-digit PIN");
-      setSubmitting(true);
-      setMessage("Generating proof...");
-      setModalError("");
-      const backend =
-        process.env.NEXT_PUBLIC_ZK_BACKEND_URL || "http://localhost:8787";
-      const intent = 0; // use intent 0 (same as registration) for transfers for now
-      const nonceRes = await fetch(`${backend}/api/zk/nonce`, {
+      if (!primaryWallet || getAddress(primaryWallet.address) !== identifiedWallet)
+        throw new Error("Wallet changed.");
+      const c = await context(identifiedWallet);
+      if (!(await installed(c.wallet, c.delegation)))
+        throw new Error("Enable delegation on the dashboard.");
+      const recipient = required(process.env.NEXT_PUBLIC_MERCHANT_ADDRESS, "merchant");
+      const payment = {
+        token: c.token,
+        recipient,
+        amount: BigInt(cartTotalCents) * 10000n,
+        nonce: c.nonce,
+        deadline: c.deadline,
+      };
+      const { secret } = await loadProfile(c.profile);
+      const proof = await prove(c, pin, secret, "pay", payment);
+      const data = encodeFunctionData({
+        abi: delegationAbi,
+        functionName: "agree",
+        args: [proof, payment],
+      });
+      const response = await fetch("/api/delegation/agree", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ walletAddress: identifiedWallet, intent }),
+        body: JSON.stringify({ wallet: c.wallet, data }),
       });
-      const nonceJson = await nonceRes.json();
-      if (!nonceRes.ok)
-        throw new Error(nonceJson?.error || "Failed to get nonce");
-      const { nonce } = nonceJson;
-      const proofRes = await fetch(`${backend}/api/zk/proof`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          walletAddress: identifiedWallet,
-          pin: normalizedPin,
-          intent,
-          nonce,
-        }),
-      });
-      const proofJson = await proofRes.json();
-      if (!proofRes.ok)
-        throw new Error(proofJson?.error || "Failed to generate proof");
-
-      setMessage("Submitting payment...");
-      const token =
-        (process.env.NEXT_PUBLIC_PAYMENT_TOKEN_ADDRESS as `0x${string}`) ||
-        ("0x8cc9F652130D7698763fD870E90CFdaCd3E9ee41" as `0x${string}`); // MockUSDC from addresses.txt fallback
-      const to =
-        (process.env.NEXT_PUBLIC_MERCHANT_ADDRESS as `0x${string}`) ||
-        (process.env.NEXT_PUBLIC_EOA_RECEIVER as `0x${string}`) ||
-        ("0x681D696734e0f04b361507C3F234A2528A77e8Ee" as `0x${string}`); // Registry as dummy fallback
-      const amount = usdCentsToUsdcUnits(cartTotalCents);
-      const res = await fetch("/api/delegation/agree", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          proof: proofJson.proof,
-          publicSignals: proofJson.publicSignals,
-          from: identifiedWallet,
-          to,
-          token,
-          amount,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Payment failed");
-      setTxHash(data.hash as string);
-      setMessage("");
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Submission failed.");
+      const receipt = await reader.getTransactionReceipt({ hash: result.hash });
+      const paid = parseEventLogs({ abi: delegationAbi, eventName: "Paid", logs: receipt.logs }).some(
+        (e) =>
+          getAddress(e.address) === c.wallet &&
+          e.args.nonce === c.nonce &&
+          e.args.recipient === recipient &&
+          e.args.amount === payment.amount &&
+          e.args.token === c.token,
+      );
+      if (!paid || receipt.status !== "success") throw new Error("Unable to confirm the payment event.");
+      setTxHash(result.hash);
       setCart([]);
-    } catch {
-      setModalError("PIN is not correct.");
+    } catch (e) {
+      setModalError(e instanceof Error ? e.message : "Payment failed.");
     } finally {
       setSubmitting(false);
+      setPin("");
     }
   }
 
@@ -222,10 +184,7 @@ export default function ExampleApp() {
             <h2 className="text-xl font-semibold mb-4">Products</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {items.map((p) => (
-                <div
-                  key={p.id}
-                  className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
-                >
+                <div key={p.id} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                   <div className="h-40 bg-gray-100 rounded mb-3 flex items-center justify-center text-gray-400">
                     {p.img ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -237,9 +196,7 @@ export default function ExampleApp() {
                   <div className="flex items-center justify-between">
                     <div>
                       <div className="font-medium">{p.name}</div>
-                      <div className="text-gray-600 text-sm">
-                        {currency(p.priceCents)}
-                      </div>
+                      <div className="text-gray-600 text-sm">{currency(p.priceCents)}</div>
                     </div>
                     <button
                       className="rounded-lg bg-indigo-600 px-3 py-2 text-white"
@@ -256,18 +213,14 @@ export default function ExampleApp() {
           <aside className="md:col-span-1">
             <h2 className="text-xl font-semibold mb-4">Cart</h2>
             <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
-              {cart.length === 0 && (
-                <div className="text-gray-500 text-sm">Your cart is empty.</div>
-              )}
+              {cart.length === 0 && <div className="text-gray-500 text-sm">Your cart is empty.</div>}
               {cart.map((c) => {
                 const p = items.find((i) => i.id === c.id)!;
                 return (
                   <div key={c.id} className="flex items-center justify-between">
                     <div>
                       <div className="font-medium">{p.name}</div>
-                      <div className="text-gray-600 text-sm">
-                        {currency(p.priceCents)} each
-                      </div>
+                      <div className="text-gray-600 text-sm">{currency(p.priceCents)} each</div>
                     </div>
                     <div className="flex items-center gap-2">
                       <input
@@ -275,9 +228,7 @@ export default function ExampleApp() {
                         className="w-16 rounded border border-gray-300 px-2 py-1"
                         value={c.qty}
                         min={1}
-                        onChange={(e) =>
-                          updateQty(c.id, Number(e.target.value))
-                        }
+                        onChange={(e) => updateQty(c.id, Number(e.target.value))}
                       />
                       <button
                         className="rounded bg-red-100 text-red-700 px-2 py-1"
@@ -302,9 +253,7 @@ export default function ExampleApp() {
                   >
                     {checkingOut ? "Processing..." : "Checkout"}
                   </button>
-                  {message && (
-                    <div className="text-sm text-emerald-700">{message}</div>
-                  )}
+                  {message && <div className="text-sm text-emerald-700">{message}</div>}
                 </>
               ) : (
                 <div className="space-y-3">
@@ -320,8 +269,7 @@ export default function ExampleApp() {
                   <button
                     className="w-full rounded-lg bg-indigo-600 px-4 py-3 text-white font-semibold"
                     onClick={() => {
-                      if (typeof window !== "undefined")
-                        window.location.reload();
+                      if (typeof window !== "undefined") window.location.reload();
                     }}
                   >
                     Finish
@@ -336,9 +284,7 @@ export default function ExampleApp() {
         {showScanner && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
             <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl p-6 space-y-4">
-              <h3 className="text-xl font-semibold text-gray-900 text-center">
-                Verify your face to checkout
-              </h3>
+              <h3 className="text-xl font-semibold text-gray-900 text-center">Local face check</h3>
               {txHash ? (
                 <div className="space-y-4 text-center">
                   <div className="text-sm text-emerald-700">Payment sent.</div>
@@ -354,8 +300,7 @@ export default function ExampleApp() {
                     className="w-full rounded-lg bg-indigo-600 px-4 py-3 text-white font-semibold"
                     onClick={() => {
                       setShowScanner(false);
-                      if (typeof window !== "undefined")
-                        window.location.reload();
+                      if (typeof window !== "undefined") window.location.reload();
                     }}
                   >
                     Finish
@@ -365,7 +310,7 @@ export default function ExampleApp() {
                 noWalletFound ? (
                   <div className="flex flex-col items-center gap-4">
                     <div className="text-sm text-gray-700">
-                      No wallet found. Please try scanning again.
+                      No match on this device. Please try again.
                     </div>
                     <div className="flex items-center gap-3">
                       <button
@@ -388,6 +333,7 @@ export default function ExampleApp() {
                 ) : (
                   <div className="flex flex-col items-center gap-4">
                     <FaceCapture onCaptured={handleCaptured} />
+                    <p role="status">{message}</p>
                     <button
                       className="text-sm text-gray-600 underline"
                       onClick={() => setShowScanner(false)}
@@ -400,29 +346,29 @@ export default function ExampleApp() {
                 <div className="space-y-4">
                   <div className="rounded-lg border border-gray-200 p-3">
                     <div className="text-sm text-gray-600">Wallet</div>
-                    <div className="font-mono text-sm break-all">
-                      {identifiedWallet}
-                    </div>
+                    <div className="font-mono text-sm break-all">{identifiedWallet}</div>
                   </div>
                   <div className="rounded-lg border border-gray-200 p-3">
                     <div className="text-sm text-gray-600">Amount</div>
                     <div className="font-semibold">
-                      {currency(cartTotalCents)} (USDC)
+                      {currency(cartTotalCents)} (test USDC)
+                      <p className="text-xs break-all">
+                        Merchant {process.env.NEXT_PUBLIC_MERCHANT_ADDRESS}
+                      </p>
+                      <p className="text-xs break-all">
+                        Token {process.env.NEXT_PUBLIC_PAYMENT_TOKEN_ADDRESS}
+                      </p>
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700">
-                      Enter your PIN
-                    </label>
+                    <label className="block text-sm font-medium text-gray-700">Enter your PIN</label>
                     <input
                       type="password"
                       inputMode="numeric"
                       pattern="[0-9]*"
                       maxLength={6}
                       value={pin}
-                      onChange={(e) =>
-                        setPin(e.target.value.replace(/\D/g, "").slice(0, 6))
-                      }
+                      onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
                       className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-400"
                       placeholder="••••••"
                     />
@@ -447,9 +393,7 @@ export default function ExampleApp() {
                       {submitting ? "Processing..." : "Pay"}
                     </button>
                   </div>
-                  {modalError && (
-                    <div className="text-sm text-red-600">{modalError}</div>
-                  )}
+                  {modalError && <div className="text-sm text-red-600">{modalError}</div>}
                 </div>
               )}
             </div>

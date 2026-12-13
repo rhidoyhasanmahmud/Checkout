@@ -1,117 +1,77 @@
-import { NextRequest, NextResponse } from "next/server";
-import { createPublicClient, createWalletClient, http, parseAbi } from "viem";
+import { NextResponse } from "next/server";
+import {
+  createPublicClient,
+  createWalletClient,
+  decodeFunctionData,
+  encodeFunctionData,
+  getAddress,
+  http,
+  isAddress,
+  isHex,
+  parseEventLogs,
+  type Hex,
+} from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { arbitrumSepolia as chain } from "viem/chains";
+import { delegationAbi, registryAbi } from "@/lib/contracts";
 
-const ARB_SEPOLIA_ID = 421614;
-const arbitrumSepolia = {
-  id: ARB_SEPOLIA_ID,
-  name: "Arbitrum Sepolia",
-  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-  rpcUrls: {
-    default: { http: [process.env.ARBITRUM_SEPOLIA_RPC_URL as string] },
-    public: { http: [process.env.ARBITRUM_SEPOLIA_RPC_URL as string] },
-  },
-} as const;
-
-const DELEGATION_ABI = parseAbi([
-  "function agree(uint256[2] _pA, uint256[2][2] _pB, uint256[2] _pC, uint256 wallet, uint256 intent, uint256 credential_hash, uint256 nonce, uint256 result_hash, address from, address to, address tokenAddress, uint256 amount) external",
-]);
-
-type AgreeBody = {
-  proof: unknown; // snarkjs groth16 proof object
-  publicSignals: string[]; // [wallet, intent, credential_hash, nonce, result_hash]
-  from: `0x${string}`; // payer EOA (EIP-7702 account)
-  to: `0x${string}`; // merchant address
-  token: `0x${string}`; // ERC20 token address (e.g., MockUSDC)
-  amount: string; // uint256 as decimal string
-};
-
-export async function POST(req: NextRequest) {
+// The only sponsored operation. Restrict both the EOA designation and transfer.
+// Run on an isolated test network behind access and spending limits.
+export async function POST(request: Request) {
+  const rpc = process.env.ARBITRUM_SEPOLIA_RPC_URL;
+  const key = process.env.RELAYER_PRIVATE_KEY;
+  const registry = process.env.NEXT_PUBLIC_REGISTRY_ADDRESS;
+  const delegate = process.env.NEXT_PUBLIC_DELEGATION_ADDRESS;
+  const merchant = process.env.NEXT_PUBLIC_MERCHANT_ADDRESS;
+  const token = process.env.NEXT_PUBLIC_PAYMENT_TOKEN_ADDRESS;
+  const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
+  if (!rpc || !key || !registry || !delegate || !merchant || !token)
+    return fail("Relay unavailable", 503);
   try {
-    const body = (await req.json()) as AgreeBody;
-    const DELEGATION = process.env.EIP7702_AUTHORITY_ADDRESS as `0x${string}`;
-    const PK = process.env.REGISTRY_PRIVATE_KEY as `0x${string}`;
-    const RPC = process.env.ARBITRUM_SEPOLIA_RPC_URL as string;
-    if (!DELEGATION || !PK || !RPC) {
-      return NextResponse.json(
-        {
-          error:
-            "Missing env: EIP7702_AUTHORITY_ADDRESS / REGISTRY_PRIVATE_KEY / ARBITRUM_SEPOLIA_RPC_URL",
-        },
-        { status: 500 }
-      );
-    }
+    if (!request.headers.get("content-type")?.startsWith("application/json"))
+      return fail("JSON required");
+    const text = await request.text();
+    if (text.length > 2048) return fail("Payload too large", 413);
+    const { wallet, data } = JSON.parse(text);
+    // A selector plus ten proof words and five payment words.
+    const hexLength = 2 + 2 * (4 + 15 * 32);
+    if (!isAddress(wallet) || !isHex(data) || data.length !== hexLength) return fail("Invalid payment");
+    const { args, functionName } = decodeFunctionData({ abi: delegationAbi, data });
+    const [, payment] = args;
+    if (
+      functionName !== "agree" ||
+      payment.token !== getAddress(token) ||
+      payment.recipient !== getAddress(merchant) ||
+      payment.amount === BigInt(0) ||
+      encodeFunctionData({ abi: delegationAbi, functionName, args }) !== data
+    )
+      return fail("Invalid payment");
 
-    const { proof, publicSignals, from, to, token, amount } = body;
-    if (!proof || !publicSignals || publicSignals.length < 5) {
-      return NextResponse.json(
-        { error: "Invalid proof payload" },
-        { status: 400 }
-      );
-    }
-    if (!from || !to || !token || !amount) {
-      return NextResponse.json(
-        { error: "Missing transfer parameters" },
-        { status: 400 }
-      );
-    }
-
-    const account = privateKeyToAccount(PK);
-    const walletClient = createWalletClient({
-      account,
-      chain: arbitrumSepolia,
-      transport: http(RPC),
-    });
-    const publicClient = createPublicClient({
-      chain: arbitrumSepolia,
-      transport: http(RPC),
-    });
-
-    // Map snarkjs proof to solidity inputs
-    const p = proof as unknown as {
-      pi_a: [string, string];
-      pi_b: [[string, string], [string, string]];
-      pi_c: [string, string];
-    };
-    const a: [bigint, bigint] = [BigInt(p.pi_a[0]), BigInt(p.pi_a[1])];
-    const b: [[bigint, bigint], [bigint, bigint]] = [
-      [BigInt(p.pi_b[0][1]), BigInt(p.pi_b[0][0])],
-      [BigInt(p.pi_b[1][1]), BigInt(p.pi_b[1][0])],
-    ];
-    const c: [bigint, bigint] = [BigInt(p.pi_c[0]), BigInt(p.pi_c[1])];
-
-    const wallet = BigInt(publicSignals[0]);
-    const intent = BigInt(publicSignals[1]);
-    const credential_hash = BigInt(publicSignals[2]);
-    const nonce = BigInt(publicSignals[3]);
-    const result_hash = BigInt(publicSignals[4]);
-
-    const hash = await walletClient.writeContract({
-      address: DELEGATION,
-      abi: DELEGATION_ABI,
-      functionName: "agree",
-      args: [
-        a,
-        b,
-        c,
-        wallet,
-        intent,
-        credential_hash,
-        nonce,
-        result_hash,
-        from,
-        to,
-        token,
-        BigInt(amount),
-      ],
-    });
-
-    const receipt = await publicClient.waitForTransactionReceipt({ hash });
-    return NextResponse.json({ hash, status: receipt.status });
-  } catch (e: unknown) {
-    return NextResponse.json(
-      { error: (e as { message?: string })?.message || "Internal error" },
-      { status: 500 }
+    const client = createPublicClient({ chain, transport: http(rpc) });
+    const reg = { address: getAddress(registry), abi: registryAbi };
+    if (
+      (await client.getChainId()) !== chain.id ||
+      (await client.readContract({ ...reg, functionName: "delegation" })) !== getAddress(delegate) ||
+      (await client.getCode({ address: wallet })) !== "0xef0100" + delegate.slice(2).toLowerCase()
+    )
+      return fail("Unexpected delegation");
+    const account = privateKeyToAccount(key as Hex);
+    const relay = createWalletClient({ chain, account, transport: http(rpc) });
+    const operation = { address: wallet, abi: delegationAbi, functionName, args } as const;
+    await client.simulateContract({ ...operation, account });
+    const hash = await relay.writeContract({ ...operation, gas: BigInt(400000) });
+    const receipt = await client.waitForTransactionReceipt({ hash });
+    const paid = parseEventLogs({ abi: delegationAbi, eventName: "Paid", logs: receipt.logs }).some(
+      (e) =>
+        getAddress(e.address) === getAddress(wallet) &&
+        e.args.nonce === payment.nonce &&
+        e.args.recipient === payment.recipient &&
+        e.args.token === payment.token &&
+        e.args.amount === payment.amount,
     );
+    if (receipt.status !== "success" || !paid) return fail("Payment did not settle", 409);
+    return NextResponse.json({ hash });
+  } catch {
+    return fail("Could not confirm payment. Check the account before retrying.", 422);
   }
 }

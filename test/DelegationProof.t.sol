@@ -1,177 +1,94 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import {Test} from "forge-std/Test.sol";
-import {Delegation} from "../src/Delegation.sol";
+import {ProtocolFixture} from "./RegistryProof.t.sol";
 import {Registry} from "../src/Registry.sol";
-import {MockVerifier} from "./mocks/MockVerifier.sol";
-import {MockEmailVerifier} from "./mocks/MockEmailVerifier.sol";
-import {MockUSDC} from "./mocks/MockUSDC.sol";
+import {Payment} from "../src/interfaces/IRegistry.sol";
+import {Delegation} from "../src/Delegation.sol";
 
-contract DelegationProofTest is Test {
-    Delegation private delegation;
-    Registry private registry;
-    MockVerifier private verifier;
-    MockEmailVerifier private emailVerifier;
-    MockUSDC private usdc;
+contract DelegationProofTest is ProtocolFixture {
+    Payment internal payment;
+    Delegation internal payer;
 
-    address private user = address(0xA11CE);
-    address private recipient = address(0xB0B);
-    uint256 private wallet = uint256(uint160(user));
-    uint256 private intentRegisterOrTransfer = 0;
-    uint256 private intentOther = 1;
-    uint256 private credentialHash = 12345;
-    uint256 private nonce = 777;
-    uint256 private resultHash = 88888;
-    uint256 private amount = 1_000_000; // 1 USDC (6 decimals)
-
-    // Dummy proof parameters (unused by mock)
-    uint[2] private pA = [uint(0), uint(0)];
-    uint[2][2] private pB = [[uint(0), uint(0)], [uint(0), uint(0)]];
-    uint[2] private pC = [uint(0), uint(0)];
-
-    function setUp() public {
-        verifier = new MockVerifier(true);
-        emailVerifier = new MockEmailVerifier();
-        registry = new Registry(address(verifier), address(emailVerifier));
-        delegation = new Delegation(address(verifier), address(registry));
-        usdc = new MockUSDC();
-
-        // Register user so registry has a credentialHash
-        registry.register(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegisterOrTransfer,
-            credentialHash,
-            1,
-            resultHash
-        );
-        // Fund user and approve delegation
-        vm.startPrank(user);
-        usdc.mint(user, 10_000_000);
-        usdc.approve(address(delegation), type(uint256).max);
-        vm.stopPrank();
+    function setUp() public override {
+        super.setUp();
+        usdc.mint(user, 10_000);
+        payment = Payment(address(usdc), address(0xB0B), 100, 1, deadline);
+        payer = Delegation(payable(user));
+        vm.signAndAttachDelegation(registry.delegation(), KEY);
+        assertEq(address(payer.registry()), address(registry));
     }
 
-    function testAgreeValidProofTransfersAndConsumesNonce() public {
-        verifier.setShouldVerify(true);
-        uint256 startUser = usdc.balanceOf(user);
-        uint256 startRecipient = usdc.balanceOf(recipient);
-
-        delegation.agree(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegisterOrTransfer,
-            credentialHash,
-            nonce,
-            resultHash,
-            user,
-            recipient,
-            address(usdc),
-            amount
-        );
-
-        assertTrue(
-            registry.getUsedNonce(wallet, nonce),
-            "nonce consumed in registry"
-        );
-        assertEq(usdc.balanceOf(user), startUser - amount, "debited");
-        assertEq(
-            usdc.balanceOf(recipient),
-            startRecipient + amount,
-            "credited"
-        );
+    function testDelegatedTransferWithoutFaceLookupAndNoAllowance() public {
+        payer.agree(proof, payment);
+        assertEq(usdc.balanceOf(payment.recipient), 100);
+        assertEq(usdc.balanceOf(user), 9900);
+        assertEq(registry.nextNonce(user), 2);
+        vm.expectRevert(Registry.InvalidNonce.selector);
+        payer.agree(proof, payment);
     }
 
-    function testAgreeRejectsTamperedProof() public {
+    function testDirectImplementationCallRejected() public {
+        Delegation implementation = Delegation(payable(registry.delegation()));
+        vm.expectRevert(Delegation.DirectCall.selector);
+        implementation.agree(proof, payment);
+        vm.expectRevert(Registry.NotDelegated.selector);
+        registry.authorizePayment(proof, payment);
+    }
+
+    function testOnlyDelegatedAccountAcceptsNativeDeposits() public {
+        vm.deal(address(this), 2);
+        (bool accepted,) = payable(user).call{value: 1}("");
+        assertTrue(accepted);
+        (bool direct,) = payable(registry.delegation()).call{value: 1}("");
+        assertFalse(direct);
+    }
+
+    function testInvalidProofCannotConsumeNonce() public {
         verifier.setShouldVerify(false);
-        vm.expectRevert(Delegation.Delegation__InvalidProof.selector);
-        delegation.agree(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegisterOrTransfer,
-            credentialHash,
-            nonce,
-            resultHash,
-            user,
-            recipient,
-            address(usdc),
-            amount
-        );
+        vm.expectRevert(Registry.InvalidProof.selector);
+        payer.agree(proof, payment);
+        assertEq(registry.nextNonce(user), 1);
     }
 
-    function testAgreeRejectsNonceReuse() public {
-        verifier.setShouldVerify(true);
-        delegation.agree(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegisterOrTransfer,
-            credentialHash,
-            nonce,
-            resultHash,
-            user,
-            recipient,
-            address(usdc),
-            amount
-        );
-
-        vm.expectRevert(Delegation.Delegation__NonceAlreadyUsed.selector);
-        delegation.agree(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegisterOrTransfer,
-            credentialHash,
-            nonce,
-            resultHash,
-            user,
-            recipient,
-            address(usdc),
-            amount
-        );
+    function testRevertedTransferRollsBackNonce() public {
+        payment.amount = usdc.balanceOf(user) + 1;
+        vm.expectRevert();
+        payer.agree(proof, payment);
+        assertEq(registry.nextNonce(user), 1);
     }
 
-    function testReplayAttackRejectedDifferentIntentSameNonce() public {
-        verifier.setShouldVerify(true);
-        delegation.agree(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentRegisterOrTransfer,
-            credentialHash,
-            nonce,
-            resultHash,
-            user,
-            recipient,
-            address(usdc),
-            amount
-        );
+    function testPauseAndResumeCancelExistingProofs() public {
+        vm.prank(user);
+        registry.setPaused(true);
+        vm.expectRevert(Registry.InvalidPayment.selector);
+        payer.agree(proof, payment);
+        vm.prank(user);
+        registry.setPaused(false);
+        vm.expectRevert(Registry.InvalidNonce.selector);
+        payer.agree(proof, payment);
+    }
 
-        // Attempt reuse of the same nonce with a different intent
-        vm.expectRevert(Delegation.Delegation__NonceAlreadyUsed.selector);
-        delegation.agree(
-            pA,
-            pB,
-            pC,
-            wallet,
-            intentOther,
-            credentialHash,
-            nonce,
-            resultHash,
-            user,
-            recipient,
-            address(usdc),
-            amount
-        );
+    function testRejectsInvalidTokenAmountAndRecipient() public {
+        payment.amount = 0;
+        vm.expectRevert(Registry.InvalidPayment.selector);
+        payer.agree(proof, payment);
+        payment.amount = 100;
+        payment.recipient = address(0);
+        vm.expectRevert(Registry.InvalidPayment.selector);
+        payer.agree(proof, payment);
+        payment.recipient = address(1);
+        payment.token = address(registry);
+        vm.expectRevert(Registry.InvalidPayment.selector);
+        payer.agree(proof, payment);
+    }
+
+    function testExpiredAndExcessiveDeadlines() public {
+        payment.deadline = block.timestamp + 301;
+        vm.expectRevert(Registry.InvalidDeadline.selector);
+        payer.agree(proof, payment);
+        payment.deadline = block.timestamp;
+        vm.expectRevert(Registry.InvalidDeadline.selector);
+        payer.agree(proof, payment);
     }
 }

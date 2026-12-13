@@ -1,211 +1,239 @@
 "use client";
 
-import { useDynamicContext } from "@dynamic-labs/sdk-react-core";
-import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useState } from "react";
+import { useDynamicContext } from "@dynamic-labs/sdk-react-core";
+import { getAddress, zeroHash, type Hex } from "viem";
+import { chain, confirmed, context, prove, reader, signer, type Proof } from "@/lib/checkout";
+import { emailAbi, proverAbi, registryAbi } from "@/lib/contracts";
+import { deleteProfile, loadProfile, newProfile, profileId, storeProfile } from "@/lib/device";
+
+type Session = {
+  c: Awaited<ReturnType<typeof context>>;
+  replacement: ReturnType<typeof newProfile>;
+  proof: Proof;
+  challenge: Hex;
+};
 
 export default function ResetPinPage() {
   const { primaryWallet } = useDynamicContext();
-  const walletAddress = primaryWallet?.address;
-  const [verified, setVerified] = useState<boolean | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [message, setMessage] = useState<string>("");
-  const [pin, setPin] = useState<string>("");
-  const [confirmPin, setConfirmPin] = useState<string>("");
-  const [submitting, setSubmitting] = useState<boolean>(false);
-  const [txHash, setTxHash] = useState<string>("");
-  const explorer = "https://arbitrum-sepolia.blockscout.com/tx/";
+  const [pin, setPin] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [session, setSession] = useState<Session>();
+  const [file, setFile] = useState<File>();
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [status, setStatus] = useState("");
 
-  useEffect(() => {
-    let ignore = false;
-    async function check() {
-      if (!walletAddress) {
-        // Wait for wallet connection rather than marking as unverified
-        setVerified(null);
-        setLoading(false);
-        return;
-      }
-      try {
-        const res = await fetch("/api/status/email-verified", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ walletAddress }),
-        });
-        const data = await res.json();
-        if (!ignore) {
-          setVerified(!!data?.verified);
-        }
-      } catch {
-        if (!ignore) setVerified(false);
-      } finally {
-        if (!ignore) setLoading(false);
-      }
-    }
-    check();
-    return () => {
-      ignore = true;
-    };
-  }, [walletAddress]);
-
-  useEffect(() => {
-    if (!loading && walletAddress && verified === false) {
-      window.location.href = "/reset-pin-error";
-    }
-  }, [loading, verified, walletAddress]);
-
-  const pinValid = useMemo(() => /^\d{6}$/.test(pin.trim()), [pin]);
-  const confirmValid = useMemo(
-    () => pinValid && confirmPin.trim() === pin.trim(),
-    [pinValid, confirmPin, pin]
-  );
-
-  async function handleConfirm() {
-    setMessage("");
+  async function prepare() {
+    setBusy(true);
+    setStatus("Preparing the replacement proof on this device…");
     try {
-      if (!walletAddress) throw new Error("Connect wallet first");
-      if (!confirmValid) throw new Error("Enter matching 6-digit PINs");
-      setSubmitting(true);
-      // intent 0 = recover
-      const intent = 0;
-      const backend =
-        process.env.NEXT_PUBLIC_ZK_BACKEND_URL || "http://localhost:8787";
-      const nonceRes = await fetch(`${backend}/api/zk/nonce`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ walletAddress, intent }),
+      const client = await signer(primaryWallet);
+      const c = await context(client.account.address, 840);
+      const profile = await loadProfile(c.profile);
+      const binding = await reader.readContract({
+        address: c.email,
+        abi: emailAbi,
+        functionName: "walletToEmailHash",
+        args: [c.wallet],
       });
-      const nonceJson = await nonceRes.json();
-      if (!nonceRes.ok)
-        throw new Error(nonceJson?.error || "Failed to get nonce");
-      const { nonce } = nonceJson;
-      const proofRes = await fetch(`${backend}/api/zk/proof`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ walletAddress, pin, intent, nonce }),
+      if (binding === zeroHash) throw new Error("Link your email before resetting the PIN.");
+      const replacement = newProfile(profile.embedding, profile.blind);
+      const proof = await prove(c, pin, replacement.secret, "reset");
+      const challenge = await reader.readContract({
+        address: c.registry,
+        abi: registryAbi,
+        functionName: "recoveryChallenge",
+        args: [c.wallet, proof.commitment, c.deadline],
       });
-      const proofJson = await proofRes.json();
-      if (!proofRes.ok)
-        throw new Error(proofJson?.error || "Failed to generate proof");
-
-      const regRes = await fetch("/api/registry/recover", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          proof: proofJson.proof,
-          publicSignals: proofJson.publicSignals,
-        }),
-      });
-      const regJson = await regRes.json();
-      if (!regRes.ok) throw new Error(regJson?.error || "Recover tx failed");
-      setTxHash(regJson.hash as string);
-      setMessage("Recover submitted.");
-    } catch (e: unknown) {
-      setMessage((e as { message?: string })?.message || "Error");
+      setSession({ c, replacement, proof, challenge });
+      setStatus("");
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Could not prepare reset.");
     } finally {
-      setSubmitting(false);
+      setPin("");
+      setRepeat("");
+      setBusy(false);
     }
   }
 
-  if (loading || verified === null) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-white to-indigo-50">
-        <main className="mx-auto max-w-2xl px-4 pt-24 md:pt-32 text-center">
-          <h1 className="mb-4 text-3xl font-bold text-gray-900">Reset PIN</h1>
-          <p className="text-gray-600">
-            {walletAddress
-              ? "Checking eligibility..."
-              : "Connect your wallet to continue."}
-          </p>
-        </main>
-      </div>
-    );
+  async function finish() {
+    if (!session || !file || busy) return;
+    setBusy(true);
+    const { c, challenge, proof, replacement } = session;
+    const email = { address: c.email, abi: emailAbi };
+    const reg = { address: c.registry, abi: registryAbi };
+    try {
+      const client = await signer(primaryWallet);
+      if (getAddress(client.account.address) !== getAddress(c.wallet))
+        throw new Error("Wallet changed.");
+      const stillCurrent = async () => {
+        const actual = await reader.readContract({
+          ...reg,
+          functionName: "recoveryChallenge",
+          args: [c.wallet, proof.commitment, c.deadline],
+        });
+        if (actual !== challenge || (await reader.getBlock()).timestamp >= c.deadline)
+          throw new Error("Session expired.");
+      };
+      await stillCurrent();
+      if (
+        !(await reader.readContract({ ...email, functionName: "approved", args: [c.wallet, challenge] }))
+      ) {
+        setStatus("Requesting a DKIM proof…");
+        const url = process.env.NEXT_PUBLIC_VLAYER_PROVER_URL;
+        const dnsResolverUrl = process.env.NEXT_PUBLIC_VLAYER_DNS_URL;
+        if (!url || !dnsResolverUrl || file.size > 512000)
+          throw new Error("Check prover configuration or message size.");
+        const { preverifyEmail, createVlayerClient } = await import("@vlayer/sdk");
+        const raw = await preverifyEmail({ mimeEmail: await file.text(), dnsResolverUrl });
+        const prover = await reader.readContract({ ...email, functionName: "prover" });
+        const vlayer = createVlayerClient({ url });
+        const hash = await vlayer.prove({
+          address: prover,
+          proverAbi,
+          functionName: "main",
+          chainId: chain.id,
+          args: [raw, c.wallet, challenge, replacement.blind],
+        });
+        const evidence = await vlayer.waitForProvingResult({
+          hash,
+          numberOfRetries: 120,
+          sleepDuration: 3000,
+        });
+        if (
+          evidence[0].seal.mode !== 0 ||
+          getAddress(evidence[1]) !== getAddress(c.wallet) ||
+          evidence[3] !== challenge
+        )
+          throw new Error("Invalid evidence.");
+        await stillCurrent();
+        setStatus("Approve verification in your wallet.");
+        await confirmed(
+          await client.writeContract({ ...email, chain, functionName: "verify", args: evidence }),
+        );
+      }
+      await stillCurrent();
+      setStatus("Approve the new PIN commitment in your wallet.");
+      await storeProfile(profileId(c.registry, c.wallet, proof.commitment), replacement);
+      await confirmed(
+        await client.writeContract({
+          ...reg,
+          chain,
+          functionName: "recover",
+          args: [proof, c.deadline],
+        }),
+      );
+      setDone(true);
+      setSession(undefined);
+      setFile(undefined);
+      setStatus("PIN updated.");
+      await deleteProfile(c.profile).catch(() =>
+        setStatus("PIN updated. The old encrypted profile remains on this device."),
+      );
+    } catch {
+      // SDK errors can include private email content or prover calldata.
+      setStatus(
+        "Reset unconfirmed. Check the wallet, service configuration, signed message and expiry. Restart if the session changed.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
+  const field = "w-full rounded-lg border p-3";
+  const btn = "rounded-lg bg-indigo-600 px-4 py-3 text-white disabled:opacity-50";
   return (
-    <div className="min-h-screen bg-gradient-to-br from-white to-indigo-50">
-      <main className="mx-auto w-full max-w-md px-4 pt-24 md:pt-32">
-        <h1 className="mb-6 text-center text-3xl font-bold text-gray-900">
-          Reset PIN
-        </h1>
-
-        {!txHash ? (
-          <div className="w-full space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700">
-                New PIN (6 digits)
-              </label>
-              <input
-                type="password"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={pin}
-                onChange={(e) =>
-                  setPin(e.target.value.replace(/\D/g, "").slice(0, 6))
-                }
-                maxLength={6}
-                className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                placeholder="••••••"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">
-                Confirm PIN
-              </label>
-              <input
-                type="password"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={confirmPin}
-                onChange={(e) =>
-                  setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 6))
-                }
-                maxLength={6}
-                className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                placeholder="••••••"
-              />
-            </div>
-
-            <div className="min-h-5 text-sm text-gray-600 text-center">
-              {message}
-            </div>
-            <div className="flex gap-3 justify-center">
-              <Link
-                href="/dashboard"
-                className="rounded-lg border border-gray-300 px-4 py-2 text-gray-700 disabled:opacity-50"
-              >
-                Cancel
-              </Link>
-              <button
-                onClick={handleConfirm}
-                disabled={!confirmValid || submitting}
-                className="rounded-lg bg-indigo-600 px-5 py-3 text-white font-semibold disabled:opacity-50 flex items-center gap-2 justify-center"
-              >
-                {submitting && (
-                  <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-r-transparent" />
-                )}
-                Confirm
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-5 flex justify-center gap-3">
-            <a
-              href={`${explorer}${txHash}`}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-lg bg-indigo-600 px-5 py-3 text-white font-semibold"
-            >
-              View transaction
-            </a>
-            <Link
-              href="/dashboard"
-              className="rounded-lg bg-indigo-600 px-5 py-3 text-white font-semibold"
-            >
-              Finish
-            </Link>
-          </div>
-        )}
-      </main>
-    </div>
+    <main className="mx-auto max-w-lg space-y-5 p-6 text-gray-900 bg-white">
+      <h1 className="text-2xl font-semibold">Reset a forgotten PIN</h1>
+      <p>
+        Keep this page open. This requires your enrolled browser, original wallet and linked email. It
+        cannot recover a private key.
+      </p>
+      {!done && !session && (
+        <>
+          <label className="block">
+            New six-digit PIN
+            <input
+              className={field}
+              type="password"
+              autoComplete="off"
+              inputMode="numeric"
+              maxLength={6}
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+            />
+          </label>
+          <label className="block">
+            Repeat PIN
+            <input
+              className={field}
+              type="password"
+              autoComplete="off"
+              inputMode="numeric"
+              maxLength={6}
+              value={repeat}
+              onChange={(e) => setRepeat(e.target.value)}
+            />
+          </label>
+          <button
+            className={btn}
+            onClick={prepare}
+            disabled={busy || !/^[0-9]{6}$/.test(pin) || repeat !== pin}
+          >
+            Create reset request
+          </button>
+        </>
+      )}
+      {session && (
+        <>
+          <p>
+            From the linked account, send a plain-text email to yourself. Copy this exact line into both
+            the subject and body. Remove any signature. Download the received original as an .eml file.
+          </p>
+          <code className="block break-all rounded-lg bg-gray-100 p-3">
+            Checkout reset {session.challenge}
+          </code>
+          <button
+            className="underline"
+            onClick={() => navigator.clipboard.writeText("Checkout reset " + session.challenge)}
+          >
+            Copy line
+          </button>
+          <p>
+            Expires at {new Date(Number(session.c.deadline) * 1000).toLocaleTimeString()}. A payment or
+            email change cancels it.
+          </p>
+          <input
+            type="file"
+            accept=".eml,message/rfc822"
+            onChange={(e) => setFile(e.target.files?.[0])}
+          />
+          <p className="text-sm">
+            The configured prover receives the message and email blinding value. Use only a test mailbox.
+            Only submit a message created for this request.
+          </p>
+          <button className={btn} disabled={busy || !file} onClick={finish}>
+            Submit email and reset
+          </button>
+          <button
+            className="ml-4 underline"
+            disabled={busy}
+            onClick={() => {
+              setSession(undefined);
+              setFile(undefined);
+              setStatus("");
+            }}
+          >
+            Start over
+          </button>
+        </>
+      )}
+      <p role="status">{status}</p>
+      <Link className="underline" href="/dashboard">
+        Dashboard
+      </Link>
+    </main>
   );
 }

@@ -1,215 +1,105 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { eligible } from "@/lib/match.mjs";
 
-type FaceCaptureProps = {
-  onCaptured: (args: {
-    embedding: number[];
-    embeddingDim: number;
-    modelVersion: string;
-  }) => void;
-  samples?: number; // number of frames to average
-};
+type Props = { onCaptured: (args: { embedding: number[] }) => void; samples?: number };
 
-// Minimal face capture that attempts to average N embeddings using Human.js
-// Gracefully degrades if Human.js is not installed
-type HumanCtor = new (config?: unknown) => {
-  warmup: () => Promise<void>;
-  detect: (input: HTMLVideoElement) => Promise<unknown>;
-};
+export function FaceCapture({ onCaptured, samples = 16 }: Props) {
+  const video = useRef<HTMLVideoElement>(null);
+  const camera = useRef<MediaStream | null>(null);
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  function stop() {
+    camera.current?.getTracks().forEach((track) => track.stop());
+    camera.current = null;
+  }
+  useEffect(() => () => stop(), []);
 
-type HumanModule = { default?: HumanCtor; Human?: HumanCtor } | null;
-
-type DetectResult = {
-  face?: Array<{
-    embedding?: number[];
-    score?: number;
-  }>;
-};
-
-export function FaceCapture({ onCaptured, samples = 16 }: FaceCaptureProps) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const [status, setStatus] = useState<string>("Initializing camera...");
-  const [isCapturing, setIsCapturing] = useState<boolean>(false);
-  const [supported, setSupported] = useState<boolean>(true);
-
-  const start = useCallback(async () => {
-    if (isCapturing) return;
-    setIsCapturing(true);
+  async function scan() {
+    if (busy) return;
+    setBusy(true);
+    setStatus("Loading local face models…");
     try {
-      // Lazy import Human browser ESM build to avoid tfjs-node on Next.js
-      const humanModule = (await import("@vladmandic/human").catch(
-        () => null
-      )) as HumanModule;
-      if (!humanModule) {
-        setSupported(false);
-        setStatus("Human.js not installed. Please add @vladmandic/human.");
-        setIsCapturing(false);
-        return;
-      }
-      const Human: HumanCtor | undefined =
-        humanModule.default || humanModule.Human;
-      if (!Human) {
-        setSupported(false);
-        setStatus("Human.js module not found.");
-        setIsCapturing(false);
-        return;
-      }
+      const browserModule = "/human/human.esm.js";
+      const { Human } = await import(/* webpackIgnore: true */ browserModule);
       const human = new Human({
+        modelBasePath: "/human/",
         cacheSensitivity: 0,
-        warmup: "face",
-        // Explicit CDN path to avoid undefined errors in load()
-        modelBasePath: "https://cdn.jsdelivr.net/npm/@vladmandic/human/models",
         face: {
           enabled: true,
-          detector: { enabled: true, rotation: true, maxDetected: 1 },
-          mesh: { enabled: false },
-          attention: { enabled: false },
-          iris: { enabled: false },
-          // description model is required for embeddings (faceres)
+          detector: { enabled: true, rotation: true, maxDetected: 2 },
           description: { enabled: true },
-          antispoof: { enabled: false },
-          liveness: { enabled: false },
-          // critical: get embeddings for recognition
-          embedding: { enabled: true },
+          antispoof: { enabled: true, skipFrames: 0, skipTime: 0 },
+          liveness: { enabled: true, skipFrames: 0, skipTime: 0 },
+          iris: { enabled: false },
+          emotion: { enabled: false },
         },
+        body: { enabled: false },
+        hand: { enabled: false },
+        object: { enabled: false },
+        gesture: { enabled: false },
       });
-
-      if (!(window.isSecureContext || location.hostname === "localhost")) {
-        setStatus("Camera requires HTTPS or localhost.");
-        setIsCapturing(false);
-        return;
-      }
-
-      setStatus("Loading models...");
-      // Ensure models are loaded explicitly before warmup/detect
-      const maybeHuman = human as unknown as { load?: () => Promise<void> };
-      if (typeof maybeHuman.load === "function") {
-        await maybeHuman.load();
-      }
-
-      setStatus("Starting camera...");
+      await human.load();
+      if (!video.current) return;
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user" },
         audio: false,
       });
-      streamRef.current = stream;
-      if (!videoRef.current) return;
-      videoRef.current.srcObject = stream;
-      await videoRef.current.play();
-      await human.warmup();
-
-      const collected: number[][] = [];
-      let attempts = 0;
-      setStatus("Looking for face...");
-      while (collected.length < samples && attempts < samples * 10) {
-        attempts += 1;
-        if (!videoRef.current) break;
-        const res = (await human.detect(videoRef.current)) as DetectResult;
-        const face = res?.face?.[0];
-        const score = typeof face?.score === "number" ? face.score : 0;
-        if (face?.embedding && score > 0.6) {
-          collected.push(Array.from(face.embedding as number[]));
-          setStatus(`Collected ${collected.length}/${samples} samples...`);
-        }
-        // small delay
-        await new Promise((r) => setTimeout(r, 80));
-      }
-
-      if (collected.length === 0) {
-        setStatus("No face embedding captured. Try again.");
-        setIsCapturing(false);
+      if (!video.current) {
+        stream.getTracks().forEach((track) => track.stop());
         return;
       }
-
-      // average embeddings
-      const dim = collected[0].length;
-      const sum = new Array(dim).fill(0);
-      for (const emb of collected) {
-        if (emb.length !== dim) continue;
-        for (let i = 0; i < dim; i++) sum[i] += emb[i];
-      }
-      const avg = sum.map((v) => v / collected.length);
-      // L2 normalize
-      const norm = Math.sqrt(avg.reduce((acc, v) => acc + v * v, 0)) || 1;
-      const normalized = avg.map((v) => v / norm);
-
-      onCaptured({
-        embedding: normalized,
-        embeddingDim: dim,
-        modelVersion: "human-face-v1",
-      });
-      setStatus("Captured successfully.");
-      setIsCapturing(false);
-    } catch (e: unknown) {
-      const err = e as { name?: string; message?: string };
-      setStatus(
-        `Camera or capture error: ${err?.name ?? "Error"}$${
-          err?.message ? " - " + err.message : ""
-        }`
-      );
-      setIsCapturing(false);
-    }
-  }, [isCapturing, onCaptured, samples]);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function preview() {
-      if (!navigator?.mediaDevices?.getUserMedia) {
-        setSupported(false);
-        setStatus("Camera API not supported.");
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user" },
-          audio: false,
-        });
-        if (cancelled) return;
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-          setStatus("");
+      camera.current = stream;
+      video.current.srcObject = stream;
+      await video.current.play();
+      const frames: number[][] = [];
+      for (let i = 0; i < samples * 10 && frames.length < samples; i++) {
+        if (!video.current) return;
+        const { face } = await human.detect(video.current);
+        if (
+          face?.length === 1 &&
+          eligible(face[0]) &&
+          (!frames.length || frames[0].length === face[0].embedding.length)
+        ) {
+          frames.push(Array.from(face[0].embedding));
         }
-      } catch (e) {
-        setStatus("Allow camera permissions to preview.");
+        setStatus("Accepted " + frames.length + " of " + samples + " frames");
+        await new Promise((resolve) => setTimeout(resolve, 80));
       }
+      if (!video.current) return;
+      if (frames.length < samples)
+        throw new Error("Insufficient live frames. Adjust the lighting and try again.");
+      const mean = frames[0].map((_, i) => frames.reduce((sum, f) => sum + f[i], 0) / frames.length);
+      const norm = Math.hypot(...mean);
+      if (!Number.isFinite(norm) || !norm) throw new Error("Invalid embedding.");
+      onCaptured({ embedding: mean.map((x) => x / norm) });
+      setStatus("");
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Camera unavailable.");
+    } finally {
+      stop();
+      setBusy(false);
     }
-    // start preview on mount
-    preview();
-    return () => {
-      cancelled = true;
-      try {
-        streamRef.current?.getTracks().forEach((t) => t.stop());
-      } catch {}
-    };
-  }, []);
+  }
 
   return (
-    <div className="flex flex-col items-center gap-4">
-      <div className="relative h-64 w-64 rounded-full overflow-hidden bg-gray-100 border border-gray-200 shadow">
-        <video
-          ref={videoRef}
-          playsInline
-          muted
-          className="h-full w-full object-cover"
-        />
-        {!supported && (
-          <div className="absolute inset-0 flex items-center justify-center text-center text-sm text-gray-600 p-4">
-            {status}
-          </div>
-        )}
-      </div>
-      <div className="text-sm text-gray-600 min-h-5">{status}</div>
+    <section className="mx-auto flex max-w-sm flex-col items-center gap-3">
+      <video ref={video} playsInline muted className="h-52 w-52 rounded-full bg-gray-100 object-cover" />
+      <p className="text-sm text-gray-600">
+        Your camera runs during the scan. Matching uses this browser’s encrypted template. A face match
+        alone cannot approve a payment.
+      </p>
+      <p className="text-sm" role="status">
+        {status}
+      </p>
       <button
-        onClick={start}
-        disabled={isCapturing || !supported}
-        className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-6 py-3 text-white font-semibold shadow transition-all duration-150 hover:bg-indigo-700 disabled:opacity-50"
+        className="bg-indigo-600 text-white rounded-lg px-4 py-2 disabled:opacity-50"
+        disabled={busy}
+        onClick={scan}
       >
-        {isCapturing ? "Scanning..." : "Start scan"}
+        {busy ? "Scanning…" : "Start scan"}
       </button>
-    </div>
+    </section>
   );
 }

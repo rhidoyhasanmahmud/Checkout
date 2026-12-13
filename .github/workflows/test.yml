@@ -1,25 +1,24 @@
-name: CI
-
+name: Checkout protocol
 permissions:
   contents: read
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-
-env:
-  FOUNDRY_PROFILE: ci
+on: [push, pull_request, workflow_dispatch]
 
 jobs:
-  check:
-    name: Foundry project
+  checkout:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-          submodules: recursive
-
-      - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+          submodules: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: make install
+      - run: make zk-build
+      - run: make test
+      - run: npm --prefix frontend run build
+      - run: git diff --exit-code -- src/verifier.sol

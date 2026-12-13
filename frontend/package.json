@@ -3,25 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "generate:biometric": "node scripts/generate-embeddings.js --out ./mock_data/biometric --users 20 --samples 60 --impostors 200 --base scripts/base-embedding.json --centroidShift 0.70 --genuineStd 0.012 --genuineHardFrac 0.08 --genuineHardStd 0.017 --genuineHardShift 0.22 --impostorStd 0.07 --pushFromAvg 0.60 --impostorNearFrac 0.035 --impostorNearShift 0.09 --impostorNearStd 0.015 --spoofGoodFrac 0.04 --spoofGoodShift 0.12 --spoofGoodStd 0.012 --spoofBadShift 0.35 --spoofBadStd 0.06",
-    "test:biometric": "npm run -s generate:biometric && node scripts/biometric-eval.js --genuine ./mock_data/biometric/genuine --impostors ./mock_data/biometric/impostors --spoof ./mock_data/biometric/spoof --threshold 0.85 --holdout 0.5",
-    "perf:onchain": "node scripts/perf/onchain-verify-bench.js",
-    "perf:gas": "node scripts/perf/gas-cost.js",
-    "perf:e2e": "node scripts/perf/e2e-latency-bench.js"
+    "generate:biometric": "node scripts/generate-embeddings.js --out ./mock_data/biometric --users 20 --samples 60 --impostors 200 --centroidShift 0.70 --genuineStd 0.012 --genuineHardFrac 0.08 --genuineHardStd 0.017 --genuineHardShift 0.22 --impostorStd 0.07 --pushFromAvg 0.60 --impostorNearFrac 0.035 --impostorNearShift 0.09 --impostorNearStd 0.015 --spoofGoodFrac 0.04 --spoofGoodShift 0.12 --spoofGoodStd 0.012 --spoofBadShift 0.35 --spoofBadStd 0.06",
+    "test:biometric": "npm run -s generate:biometric && node scripts/biometric-eval.js ./mock_data/biometric synthetic"
   },
   "dependencies": {
     "@dynamic-labs/ethereum": "^4.40.1",
     "@dynamic-labs/sdk-react-core": "^4.40.1",
-    "@supabase/supabase-js": "^2.76.1",
     "@vladmandic/human": "^3.3.6",
+    "@vlayer/sdk": "1.5.1-nightly-20251020-b84a901b51aac170c55042366a1bc2c2ae96148f",
     "dotenv": "^16.4.5",
-    "next": "16.0.0",
-    "react": "19.2.0",
-    "react-dom": "19.2.0",
+    "next": "16.0.11",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
     "viem": "^2.38.4",
     "wagmi": "^2.18.2"
   },

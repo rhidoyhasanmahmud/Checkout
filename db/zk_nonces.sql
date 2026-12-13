@@ -1,3 +1,4 @@
+-- Historical v1 schema only. Do not provision this table for Checkout v2.
 -- Nonce tracking for ZK proofs
 
 create table if not exists zk_nonces (

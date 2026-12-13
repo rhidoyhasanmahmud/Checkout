@@ -1,66 +1,7 @@
-## Foundry
+# PIN reset evidence
 
-**Foundry is a blazing fast, portable and modular toolkit for Ethereum application development written in Rust.**
+Use the [root setup](../README.md). The active integration uses the Solidity files under `src/vlayer` and the [Next.js reset flow](../frontend/app/reset-pin/page.tsx). A real provider must return Groth16 evidence. The demo router's fake seal mode is rejected, including for tests of the public verifier. No custom verifier is installed at deployment.
 
-Foundry consists of:
+The [protocol](../PROTOCOL.md) describes the challenge, sender binding, session invalidation and trust assumptions. The Vite scaffold is a historical example with incompatible calls. Do not use its environment files, keys, fixtures or deployment scripts for a study.
 
-- **Forge**: Ethereum testing framework (like Truffle, Hardhat and DappTools).
-- **Cast**: Swiss army knife for interacting with EVM smart contracts, sending transactions and getting chain data.
-- **Anvil**: Local Ethereum node, akin to Ganache, Hardhat Network.
-- **Chisel**: Fast, utilitarian, and verbose solidity REPL.
-
-## Documentation
-
-https://book.getfoundry.sh/
-
-## Usage
-
-### Build
-
-```shell
-$ forge build
-```
-
-### Test
-
-```shell
-$ forge test
-```
-
-### Format
-
-```shell
-$ forge fmt
-```
-
-### Gas Snapshots
-
-```shell
-$ forge snapshot
-```
-
-### Anvil
-
-```shell
-$ anvil
-```
-
-### Deploy
-
-```shell
-$ forge script script/Counter.s.sol:CounterScript --rpc-url <your_rpc_url> --private-key <your_private_key>
-```
-
-### Cast
-
-```shell
-$ cast <subcommand>
-```
-
-### Help
-
-```shell
-$ forge --help
-$ anvil --help
-$ cast --help
-```
+The unit tests check deterministic message parsing, binding version and fake seal rejection. They do not exercise a live email provider, DNS resolver or proving service.
