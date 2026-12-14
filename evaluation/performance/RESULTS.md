@@ -17,3 +17,14 @@ Generated with `python3 evaluation/report.py` from [Anvil](anvil.json) and [Chro
 | Virtual WebAuthn assertion | 100 | 0.80 | 0.96 | 1.09 | 1.70 | — | — |
 
 The virtual authenticator automates user presence and verification. It measures only assertion acquisition. It excludes human interaction and settlement. The payment total uses each run's timestamps. Separate verification is excluded.
+
+## Transactions on the same wallet
+
+A [separate run](paired.json) times signing through first receipt after proof conversion for both calls. Each wallet registers first and then makes one sponsored payment. Five warm-up pairs are excluded.
+
+| Stage | n | Median ms | Mean ms | Sample SD ms | p95 ms | Median gas | Local gas ceiling |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Owner register | 100 | 15.77 | 15.94 | 1.48 | 17.50 | 291,914 | 370,000 |
+| Sponsored agree | 100 | 16.26 | 16.81 | 3.66 | 19.32 | 274,203 | 400,000 |
+
+Median of within-wallet differences (agree minus register) is +0.47 ms. Order, sender and state differ. This descriptive contrast excludes proving, provisioning, the camera and the user.

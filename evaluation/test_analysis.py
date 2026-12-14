@@ -17,6 +17,9 @@ class AnalysisTest(unittest.TestCase):
     def test_sus(self):
         row = {"participant_id": "test", **{f"q{i}": "4" if i%2 else "2" for i in range(1,11)}}
         self.assertEqual(sus([row])["mean"], 75)
+        repeated = sus([row, dict(row, participant_id="other")])
+        self.assertEqual(repeated["distinct_patterns"], 1)
+        self.assertEqual(repeated["score_counts"], {75: 2})
         with self.assertRaises(ValueError):
             sus([row, row])
         with self.assertRaises(ValueError):

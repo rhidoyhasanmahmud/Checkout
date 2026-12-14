@@ -48,7 +48,10 @@ The challenge is Keccak-256 of the ABI encoding of reset digest, old C, new C, e
 
 | Capability | Enforced boundary and remaining exposure |
 | --- | --- |
-| Knows wallet and PIN or bypasses camera | Cannot generate the registered proof without the secret under the model. A valid proof works without camera input. Face matching provides no contract-level authentication. |
+| Knows the PIN only | The delegated payment credential also requires the independent 128-bit secret. This assumes a trusted origin and random generation. |
+| Obtains only the device secret | The public commitment can validate offline guesses over at most one million PINs. The tab cooldown provides no protection here. |
+| Obtains both witness inputs | An attacker can generate a valid payment proof without the camera while delegation remains enabled. The transfer is bound to its terms, but the attacker can choose those terms when creating a new proof. This does not confer the EOA signing key. |
+| Bypasses the camera alone | The contract still requires the payment proof. A face match protects the interface only. |
 | Malicious relay, mempool observer or front-runner | A copied valid payment may execute first, once, with the same parameters. Censorship, ordering, gas griefing and metadata leakage remain possible. |
 | Compromised backend or database | A relay lacks the proof witness and owner key. Malicious frontend delivery, a dishonest RPC or legacy database disclosure can still affect users. Use independently verified addresses and trusted wallet prompts. |
 | Stolen session or compromised client | Same-origin code can use the local key and observe PIN entry. Pause using a trusted wallet and clear the designation. Losing the browser profile disables the current local workflow. |

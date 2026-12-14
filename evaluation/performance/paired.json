@@ -1,0 +1,731 @@
+{
+  "environment": {
+    "started": "2026-12-14T01:04:26.650Z",
+    "receiptPolicy": "immediate eth_getTransactionReceipt, 10 ms retries on missing receipt, 30 s timeout",
+    "versions": {
+      "viem": "2.38.5",
+      "snarkjs": "0.7.6",
+      "circom2": "0.2.22"
+    },
+    "node": "v24.24.0",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "logicalCPUs": 9,
+    "os": "linux 6.18.64",
+    "network": "Anvil Prague, loopback, automine, one receipt",
+    "anvil": "anvil Version: 1.7.1",
+    "chainId": 31337,
+    "threadMode": "single-thread prover",
+    "warmups": 5,
+    "runs": 100,
+    "artifacts": [
+      "1a91d96fd332be36b61828c78bbbb681c68491f828a610796d4075ee2a6f94c3  zk/build/pinVerification.r1cs",
+      "0fe83965e1cedd174bfa0783144eb012910256f315fda592a3b53cd1c26d3336  zk/build/verification_key.json",
+      "79366f222e29b35ba585b21ffbe9ac8f1a55a2a26d14d9468586e687d5caf6e4  frontend/public/zk/pinVerification.wasm",
+      "62bbe336b54d514e31f6cd92596ae17b968bc6f214e36eda8d4ba178e8c8f1b4  frontend/public/zk/pinVerification.zkey",
+      "3f61bbd9ac0a10173902eaef65b510fa4e9a2c057f759c7f18a6d0446b20fd06  frontend/public/zk/snarkjs.min.js",
+      "cdd31435fca6e78dfa827b2aa84d6b2569f6d36261e959af712427abcac84485  src/verifier.sol"
+    ]
+  },
+  "pairs": [
+    {
+      "run": 1,
+      "registerMs": 15.850618999999824,
+      "paymentMs": 8.00676999999996,
+      "registerGas": 291890,
+      "paymentGas": 274191
+    },
+    {
+      "run": 2,
+      "registerMs": 14.673121999999239,
+      "paymentMs": 16.340306999999484,
+      "registerGas": 291902,
+      "paymentGas": 274203
+    },
+    {
+      "run": 3,
+      "registerMs": 16.396529999999984,
+      "paymentMs": 15.793915000000197,
+      "registerGas": 291902,
+      "paymentGas": 274191
+    },
+    {
+      "run": 4,
+      "registerMs": 6.6655390000005355,
+      "paymentMs": 16.43310400000064,
+      "registerGas": 291902,
+      "paymentGas": 274215
+    },
+    {
+      "run": 5,
+      "registerMs": 17.81313399999999,
+      "paymentMs": 15.978790000000117,
+      "registerGas": 291890,
+      "paymentGas": 274203
+    },
+    {
+      "run": 6,
+      "registerMs": 16.309932000000117,
+      "paymentMs": 20.032514000000447,
+      "registerGas": 291902,
+      "paymentGas": 274155
+    },
+    {
+      "run": 7,
+      "registerMs": 15.688648999999714,
+      "paymentMs": 8.431950000000143,
+      "registerGas": 291878,
+      "paymentGas": 274179
+    },
+    {
+      "run": 8,
+      "registerMs": 16.239025000000765,
+      "paymentMs": 16.174739000000045,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 9,
+      "registerMs": 16.77193400000033,
+      "paymentMs": 17.369370000000345,
+      "registerGas": 291902,
+      "paymentGas": 274203
+    },
+    {
+      "run": 10,
+      "registerMs": 17.193349999999555,
+      "paymentMs": 17.32637799999975,
+      "registerGas": 291902,
+      "paymentGas": 274203
+    },
+    {
+      "run": 11,
+      "registerMs": 17.468149000000267,
+      "paymentMs": 15.943462000001091,
+      "registerGas": 291926,
+      "paymentGas": 274167
+    },
+    {
+      "run": 12,
+      "registerMs": 15.833008999999947,
+      "paymentMs": 16.59205600000132,
+      "registerGas": 291914,
+      "paymentGas": 274203
+    },
+    {
+      "run": 13,
+      "registerMs": 15.709365999999136,
+      "paymentMs": 17.920170999999755,
+      "registerGas": 291914,
+      "paymentGas": 274203
+    },
+    {
+      "run": 14,
+      "registerMs": 16.370277999998507,
+      "paymentMs": 19.145259999999325,
+      "registerGas": 291890,
+      "paymentGas": 274203
+    },
+    {
+      "run": 15,
+      "registerMs": 15.79768999999942,
+      "paymentMs": 16.074211999999534,
+      "registerGas": 291890,
+      "paymentGas": 274215
+    },
+    {
+      "run": 16,
+      "registerMs": 16.739497999999003,
+      "paymentMs": 16.06312699999944,
+      "registerGas": 291902,
+      "paymentGas": 274215
+    },
+    {
+      "run": 17,
+      "registerMs": 16.380316000000676,
+      "paymentMs": 16.22574800000075,
+      "registerGas": 291914,
+      "paymentGas": 274155
+    },
+    {
+      "run": 18,
+      "registerMs": 16.05034700000033,
+      "paymentMs": 16.494826999998622,
+      "registerGas": 291926,
+      "paymentGas": 274191
+    },
+    {
+      "run": 19,
+      "registerMs": 16.257454000002326,
+      "paymentMs": 17.34740999999849,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 20,
+      "registerMs": 15.650395000000572,
+      "paymentMs": 15.655311999998958,
+      "registerGas": 291926,
+      "paymentGas": 274215
+    },
+    {
+      "run": 21,
+      "registerMs": 15.379493000000366,
+      "paymentMs": 16.553484000000026,
+      "registerGas": 291902,
+      "paymentGas": 274179
+    },
+    {
+      "run": 22,
+      "registerMs": 15.44916700000249,
+      "paymentMs": 17.086984000001394,
+      "registerGas": 291914,
+      "paymentGas": 274203
+    },
+    {
+      "run": 23,
+      "registerMs": 16.57407400000011,
+      "paymentMs": 16.293598000000202,
+      "registerGas": 291890,
+      "paymentGas": 274203
+    },
+    {
+      "run": 24,
+      "registerMs": 16.015004999997473,
+      "paymentMs": 16.46302899999864,
+      "registerGas": 291914,
+      "paymentGas": 274203
+    },
+    {
+      "run": 25,
+      "registerMs": 15.7837720000025,
+      "paymentMs": 15.626710000000458,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 26,
+      "registerMs": 16.61269099999845,
+      "paymentMs": 16.5249810000023,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 27,
+      "registerMs": 15.691005000000587,
+      "paymentMs": 16.757385000000795,
+      "registerGas": 291902,
+      "paymentGas": 274203
+    },
+    {
+      "run": 28,
+      "registerMs": 15.595102999999654,
+      "paymentMs": 16.115894999999,
+      "registerGas": 291914,
+      "paymentGas": 274203
+    },
+    {
+      "run": 29,
+      "registerMs": 15.262739999998303,
+      "paymentMs": 48.43126800000027,
+      "registerGas": 291890,
+      "paymentGas": 274191
+    },
+    {
+      "run": 30,
+      "registerMs": 16.55631699999867,
+      "paymentMs": 18.700034999998024,
+      "registerGas": 291902,
+      "paymentGas": 274203
+    },
+    {
+      "run": 31,
+      "registerMs": 16.074894000001223,
+      "paymentMs": 16.517149999999674,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 32,
+      "registerMs": 15.71048299999893,
+      "paymentMs": 15.509425999996893,
+      "registerGas": 291890,
+      "paymentGas": 274203
+    },
+    {
+      "run": 33,
+      "registerMs": 15.379318999999668,
+      "paymentMs": 15.91943800000081,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 34,
+      "registerMs": 15.119354000002204,
+      "paymentMs": 16.362418000000616,
+      "registerGas": 291926,
+      "paymentGas": 274215
+    },
+    {
+      "run": 35,
+      "registerMs": 15.213244000002305,
+      "paymentMs": 15.73460399999749,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 36,
+      "registerMs": 16.290146999999706,
+      "paymentMs": 15.596198999999615,
+      "registerGas": 291914,
+      "paymentGas": 274203
+    },
+    {
+      "run": 37,
+      "registerMs": 15.56106699999873,
+      "paymentMs": 15.824177999998938,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 38,
+      "registerMs": 15.93607300000076,
+      "paymentMs": 15.756357000002026,
+      "registerGas": 291902,
+      "paymentGas": 274179
+    },
+    {
+      "run": 39,
+      "registerMs": 16.409333999999944,
+      "paymentMs": 16.486276999999973,
+      "registerGas": 291914,
+      "paymentGas": 274203
+    },
+    {
+      "run": 40,
+      "registerMs": 15.96085000000312,
+      "paymentMs": 16.59985500000039,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 41,
+      "registerMs": 16.11583299999984,
+      "paymentMs": 15.584601999995357,
+      "registerGas": 291914,
+      "paymentGas": 274203
+    },
+    {
+      "run": 42,
+      "registerMs": 15.342105000003357,
+      "paymentMs": 15.910728000002564,
+      "registerGas": 291890,
+      "paymentGas": 274191
+    },
+    {
+      "run": 43,
+      "registerMs": 14.414211000002979,
+      "paymentMs": 16.132456999999704,
+      "registerGas": 291890,
+      "paymentGas": 274191
+    },
+    {
+      "run": 44,
+      "registerMs": 15.751141999993706,
+      "paymentMs": 16.626529000001028,
+      "registerGas": 291926,
+      "paymentGas": 274215
+    },
+    {
+      "run": 45,
+      "registerMs": 15.187942999997176,
+      "paymentMs": 15.653826999994635,
+      "registerGas": 291914,
+      "paymentGas": 274179
+    },
+    {
+      "run": 46,
+      "registerMs": 15.620307999997749,
+      "paymentMs": 15.951734000002034,
+      "registerGas": 291926,
+      "paymentGas": 274191
+    },
+    {
+      "run": 47,
+      "registerMs": 15.216496000000916,
+      "paymentMs": 15.964994000001752,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 48,
+      "registerMs": 15.024132999998983,
+      "paymentMs": 15.914779999999155,
+      "registerGas": 291902,
+      "paymentGas": 274191
+    },
+    {
+      "run": 49,
+      "registerMs": 15.747283999997308,
+      "paymentMs": 16.76015400000324,
+      "registerGas": 291926,
+      "paymentGas": 274191
+    },
+    {
+      "run": 50,
+      "registerMs": 15.645231999995303,
+      "paymentMs": 15.581968999998935,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 51,
+      "registerMs": 14.946727000002284,
+      "paymentMs": 15.938767999999982,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 52,
+      "registerMs": 15.186032999998133,
+      "paymentMs": 15.570881999999983,
+      "registerGas": 291902,
+      "paymentGas": 274191
+    },
+    {
+      "run": 53,
+      "registerMs": 15.721846000000369,
+      "paymentMs": 15.658971999997448,
+      "registerGas": 291902,
+      "paymentGas": 274203
+    },
+    {
+      "run": 54,
+      "registerMs": 15.358367999993789,
+      "paymentMs": 19.315481999998156,
+      "registerGas": 291926,
+      "paymentGas": 274167
+    },
+    {
+      "run": 55,
+      "registerMs": 16.486619000002975,
+      "paymentMs": 16.56731199999922,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 56,
+      "registerMs": 17.867937999995775,
+      "paymentMs": 15.482215999996697,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 57,
+      "registerMs": 15.81097900000168,
+      "paymentMs": 16.425349999997707,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 58,
+      "registerMs": 15.172903000006045,
+      "paymentMs": 15.767033999996784,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 59,
+      "registerMs": 15.625266000002739,
+      "paymentMs": 15.532470999998623,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 60,
+      "registerMs": 15.088770000002114,
+      "paymentMs": 16.177386000003025,
+      "registerGas": 291914,
+      "paymentGas": 274203
+    },
+    {
+      "run": 61,
+      "registerMs": 15.271073000003526,
+      "paymentMs": 16.26336099999753,
+      "registerGas": 291878,
+      "paymentGas": 274203
+    },
+    {
+      "run": 62,
+      "registerMs": 15.460680999996839,
+      "paymentMs": 15.785662999995111,
+      "registerGas": 291926,
+      "paymentGas": 274203
+    },
+    {
+      "run": 63,
+      "registerMs": 16.075080999995407,
+      "paymentMs": 16.45016599999508,
+      "registerGas": 291914,
+      "paymentGas": 274203
+    },
+    {
+      "run": 64,
+      "registerMs": 14.966810999998415,
+      "paymentMs": 16.36309600000095,
+      "registerGas": 291926,
+      "paymentGas": 274203
+    },
+    {
+      "run": 65,
+      "registerMs": 15.544556999993802,
+      "paymentMs": 15.61654300000373,
+      "registerGas": 291902,
+      "paymentGas": 274203
+    },
+    {
+      "run": 66,
+      "registerMs": 15.675314000000071,
+      "paymentMs": 16.78465100000176,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 67,
+      "registerMs": 15.376483000000007,
+      "paymentMs": 17.8735119999983,
+      "registerGas": 291914,
+      "paymentGas": 274167
+    },
+    {
+      "run": 68,
+      "registerMs": 15.024463999994623,
+      "paymentMs": 15.952675000000454,
+      "registerGas": 291926,
+      "paymentGas": 274215
+    },
+    {
+      "run": 69,
+      "registerMs": 15.614785999998276,
+      "paymentMs": 16.15269000000262,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 70,
+      "registerMs": 17.499058999994304,
+      "paymentMs": 16.404861999995774,
+      "registerGas": 291902,
+      "paymentGas": 274179
+    },
+    {
+      "run": 71,
+      "registerMs": 21.68698199999926,
+      "paymentMs": 16.332737000004272,
+      "registerGas": 291902,
+      "paymentGas": 274203
+    },
+    {
+      "run": 72,
+      "registerMs": 15.84885299999587,
+      "paymentMs": 15.95207400000072,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 73,
+      "registerMs": 16.763092000001052,
+      "paymentMs": 16.068936000003305,
+      "registerGas": 291926,
+      "paymentGas": 274191
+    },
+    {
+      "run": 74,
+      "registerMs": 15.867339000003994,
+      "paymentMs": 16.221443000002182,
+      "registerGas": 291890,
+      "paymentGas": 274179
+    },
+    {
+      "run": 75,
+      "registerMs": 15.422171999998682,
+      "paymentMs": 17.621107999999367,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 76,
+      "registerMs": 17.78206599999976,
+      "paymentMs": 16.568073000002187,
+      "registerGas": 291902,
+      "paymentGas": 274203
+    },
+    {
+      "run": 77,
+      "registerMs": 15.68125400000281,
+      "paymentMs": 16.820626999993692,
+      "registerGas": 291914,
+      "paymentGas": 274191
+    },
+    {
+      "run": 78,
+      "registerMs": 15.440797999995993,
+      "paymentMs": 16.897170000003825,
+      "registerGas": 291902,
+      "paymentGas": 274179
+    },
+    {
+      "run": 79,
+      "registerMs": 16.07035100000212,
+      "paymentMs": 19.12013599999773,
+      "registerGas": 291926,
+      "paymentGas": 274215
+    },
+    {
+      "run": 80,
+      "registerMs": 16.37084400000458,
+      "paymentMs": 16.240261999999348,
+      "registerGas": 291866,
+      "paymentGas": 274191
+    },
+    {
+      "run": 81,
+      "registerMs": 16.56484900000214,
+      "paymentMs": 17.849977999998373,
+      "registerGas": 291926,
+      "paymentGas": 274203
+    },
+    {
+      "run": 82,
+      "registerMs": 15.973604999999225,
+      "paymentMs": 19.07278000000224,
+      "registerGas": 291902,
+      "paymentGas": 274191
+    },
+    {
+      "run": 83,
+      "registerMs": 16.87398000000394,
+      "paymentMs": 22.713973999998416,
+      "registerGas": 291890,
+      "paymentGas": 274191
+    },
+    {
+      "run": 84,
+      "registerMs": 16.86712499999703,
+      "paymentMs": 15.595055000005232,
+      "registerGas": 291914,
+      "paymentGas": 274203
+    },
+    {
+      "run": 85,
+      "registerMs": 16.763741000002483,
+      "paymentMs": 16.264334999999846,
+      "registerGas": 291890,
+      "paymentGas": 274179
+    },
+    {
+      "run": 86,
+      "registerMs": 14.387922000001709,
+      "paymentMs": 23.263397000002442,
+      "registerGas": 291902,
+      "paymentGas": 274203
+    },
+    {
+      "run": 87,
+      "registerMs": 15.943069000000833,
+      "paymentMs": 16.095475000001898,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 88,
+      "registerMs": 23.0331159999987,
+      "paymentMs": 16.823589999999967,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 89,
+      "registerMs": 15.074606000009226,
+      "paymentMs": 15.959774999995716,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 90,
+      "registerMs": 15.756494000001112,
+      "paymentMs": 15.930607000002055,
+      "registerGas": 291926,
+      "paymentGas": 274215
+    },
+    {
+      "run": 91,
+      "registerMs": 15.46858999998949,
+      "paymentMs": 15.986774999997579,
+      "registerGas": 291890,
+      "paymentGas": 274203
+    },
+    {
+      "run": 92,
+      "registerMs": 15.395873999994365,
+      "paymentMs": 15.819308000005549,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 93,
+      "registerMs": 16.408638000008068,
+      "paymentMs": 16.722422999999253,
+      "registerGas": 291914,
+      "paymentGas": 274215
+    },
+    {
+      "run": 94,
+      "registerMs": 16.41253400000278,
+      "paymentMs": 17.351201999990735,
+      "registerGas": 291926,
+      "paymentGas": 274215
+    },
+    {
+      "run": 95,
+      "registerMs": 16.05888199999754,
+      "paymentMs": 20.434027000010246,
+      "registerGas": 291866,
+      "paymentGas": 274179
+    },
+    {
+      "run": 96,
+      "registerMs": 16.699728999999934,
+      "paymentMs": 17.132274000003235,
+      "registerGas": 291926,
+      "paymentGas": 274203
+    },
+    {
+      "run": 97,
+      "registerMs": 15.20523000000685,
+      "paymentMs": 15.885966999994707,
+      "registerGas": 291878,
+      "paymentGas": 274191
+    },
+    {
+      "run": 98,
+      "registerMs": 15.706130999999004,
+      "paymentMs": 16.11854099998891,
+      "registerGas": 291926,
+      "paymentGas": 274191
+    },
+    {
+      "run": 99,
+      "registerMs": 16.396380000005593,
+      "paymentMs": 16.877201000010245,
+      "registerGas": 291914,
+      "paymentGas": 274203
+    },
+    {
+      "run": 100,
+      "registerMs": 15.34977399998752,
+      "paymentMs": 16.915538000001106,
+      "registerGas": 291926,
+      "paymentGas": 274179
+    }
+  ]
+}
