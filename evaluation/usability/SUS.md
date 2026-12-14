@@ -12,10 +12,10 @@ Administer SUS after participants attempt the three workflows below.
 
 ### Participant Instructions
 
-1. Complete these workflows without external help:
+1. Attempt each workflow independently. Record help, incomplete tasks and non-starts. Link the test mailbox after enrolment and before the timed reset. Record binding separately.
    - Onboarding: face capture → set 6‑digit PIN → complete registration → verify delegation
    - Payment: local face check → review merchant and amount → enter PIN → confirm receipt
-   - Recovery: link email → complete DKIM/verification → reset PIN
+   - Recovery: use the bound email → complete verification → reset PIN → check the new credential
 2. For each statement, select one choice from 1 to 5:
    - 1 = Strongly Disagree
    - 2 = Disagree
@@ -57,9 +57,7 @@ Example:
 - Responses: [4,2,4,2,4,2,4,2,4,2]
 - Contributions: [3,3,3,3,3,3,3,3,3,3] → Sum 30 → SUS 75.0
 
-Target thresholds (project goals):
-
-- Mean satisfaction ≥ 4/5 and SUS ≥ 70
+The earlier SUS goal of 70 was a project target. SUS alone cannot establish a separate satisfaction score or a pass criterion. Document any prospectively specified thresholds and the rationale for them.
 
 
 ### Researcher workflow

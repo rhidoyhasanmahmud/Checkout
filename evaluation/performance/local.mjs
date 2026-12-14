@@ -12,8 +12,10 @@ import { groth16 } from "snarkjs";
 import { operationDigest, witness, toSolidity } from "../../frontend/lib/protocol.mjs";
 
 const benchmark = process.argv.includes("--benchmark");
-const warmups = benchmark ? 5 : 0;
-const runs = benchmark ? 100 : 1;
+const paired = process.argv.includes("--paired");
+if (paired && benchmark) throw new Error("Choose a single benchmark mode");
+const warmups = benchmark || paired ? 5 : 0;
+const runs = benchmark || paired ? 100 : 1;
 const load = (path) => JSON.parse(readFileSync(path));
 const artifact = (name, file = name) => load("out/" + file + ".sol/" + name + ".json");
 const vk = load("zk/build/verification_key.json");
@@ -90,6 +92,79 @@ async function designate(address, signer = owner) {
 }
 const prove = (input) =>
   groth16.fullProve(input, wasm, zkey, undefined, undefined, { singleThread: true });
+function environment() {
+  return {
+    started,
+    receiptPolicy: "immediate eth_getTransactionReceipt, 10 ms retries on missing receipt, 30 s timeout",
+    versions: Object.fromEntries(
+      ["viem", "snarkjs", "circom2"].map((name) => [
+        name,
+        load("node_modules/" + name + "/package.json").version,
+      ]),
+    ),
+    node: process.version,
+    cpu: os.cpus()[0].model,
+    logicalCPUs: os.cpus().length,
+    os: os.platform() + " " + os.release(),
+    network: "Anvil Prague, loopback, automine, one receipt",
+    anvil: execFileSync(anvil, ["--version"], { encoding: "utf8" }).split("\n")[0],
+    chainId: foundry.id,
+    threadMode: "single-thread prover",
+    warmups,
+    runs,
+    artifacts: readFileSync("zk/build/SHA256SUMS", "utf8").trim().split("\n"),
+  };
+}
+
+// Both intervals use the same helper from writeContract through a successful receipt.
+// Provisioning, proving, conversion, delegation and checks are outside each interval.
+async function pairedRun(reg, implementation, token, abi) {
+  const pairs = [];
+  const value = 7n;
+  for (let i = -warmups; i < runs; i++) {
+    const user = account();
+    const w = user.account.address;
+    await client.request({ method: "anvil_setBalance", params: [w, "0x56BC75E2D63100000"] });
+    await send(sponsor, token, "mint", [w, value]);
+    const ctx = {
+      chainId: foundry.id,
+      registry: reg.address,
+      delegation: implementation,
+      wallet: w,
+      nonce: 0n,
+      deadline: (await client.getBlock()).timestamp + 180n,
+    };
+    const create = toSolidity(await prove(witness(w, pin, secret, operationDigest(ctx, "register"))));
+    const t0 = performance.now();
+    const registerGas = await send(user, reg, "register", [create, ctx.deadline]);
+    const registerMs = performance.now() - t0;
+    assert.equal(await read(reg, "nextNonce", w), 1n);
+    await designate(implementation, user);
+    const args = {
+      token: token.address,
+      recipient: merchant,
+      amount: value,
+      nonce: 1n,
+      deadline: ctx.deadline,
+    };
+    const digest = operationDigest({ ...ctx, nonce: 1n }, "pay", args);
+    const proof = toSolidity(await prove(witness(w, pin, secret, digest)));
+    const call = { address: w, abi };
+    const t1 = performance.now();
+    const paymentGas = await send(sponsor, call, "agree", [proof, args]);
+    const paymentMs = performance.now() - t1;
+    assert.equal(await read(reg, "nextNonce", w), 2n);
+    assert.equal(await read(token, "balanceOf", w), 0n);
+    assert.equal(await read(token, "balanceOf", merchant), BigInt(i + warmups + 1) * value);
+    if (i >= 0) pairs.push({ run: i + 1, registerMs, paymentMs, registerGas, paymentGas });
+    if (i >= 0 && (i + 1) % 25 === 0) console.log("Completed pairs", i + 1);
+  }
+  const dest = "evaluation/private/paired.json";
+  mkdirSync("evaluation/private", { recursive: true });
+  writeFileSync(dest, JSON.stringify({ environment: environment(), pairs }, null, 2) + "\n");
+  console.log({ runs, dest });
+}
+
 async function execute() {
   for (let i = 0; i < 100; i++) {
     if (node.exitCode !== null) throw new Error("Anvil exited");
@@ -110,6 +185,7 @@ async function execute() {
   const reg = await deploy(artifact("Registry"), [zk.address, email.address, token.address]);
   const implementation = await read(reg, "delegation");
   const delegated = { address: wallet, abi: artifact("Delegation").abi };
+  if (paired) return pairedRun(reg, implementation, token, delegated.abi);
   const context = async () => ({
     chainId: foundry.id,
     registry: reg.address,
@@ -284,28 +360,7 @@ async function execute() {
     }
   }
   const result = {
-    environment: {
-      started,
-      receiptPolicy:
-        "immediate eth_getTransactionReceipt, 10 ms retries on missing receipt, 30 s timeout",
-      versions: Object.fromEntries(
-        ["viem", "snarkjs", "circom2"].map((name) => [
-          name,
-          load("node_modules/" + name + "/package.json").version,
-        ]),
-      ),
-      node: process.version,
-      cpu: os.cpus()[0].model,
-      logicalCPUs: os.cpus().length,
-      os: os.platform() + " " + os.release(),
-      network: "Anvil Prague, loopback, automine, one receipt",
-      anvil: execFileSync(anvil, ["--version"], { encoding: "utf8" }).split("\n")[0],
-      chainId: foundry.id,
-      threadMode: "single-thread prover",
-      warmups,
-      runs,
-      artifacts: readFileSync("zk/build/SHA256SUMS", "utf8").trim().split("\n"),
-    },
+    environment: environment(),
     checks,
     gas,
     samples,

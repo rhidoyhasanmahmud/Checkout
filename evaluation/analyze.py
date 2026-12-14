@@ -4,6 +4,7 @@ import csv
 import json
 import math
 import statistics
+from collections import Counter
 from pathlib import Path
 
 
@@ -39,6 +40,7 @@ def performance(data):
 def sus(rows):
     ids = set()
     scores = []
+    patterns = set()
     for row in rows:
         pid = row["participant_id"].strip()
         if not pid or pid in ids:
@@ -49,7 +51,9 @@ def sus(rows):
             raise ValueError("Expected ten integer responses from 1 to 5")
         score = 2.5 * sum(int(q)-1 if i % 2 == 0 else 5-int(q) for i, q in enumerate(raw))
         scores.append(score)
-    return {"scores_in_row_order": scores, **summarize(scores)}
+        patterns.add(tuple(raw))
+    return {"scores_in_row_order": scores, "distinct_patterns": len(patterns),
+            "score_counts": dict(sorted(Counter(scores).items())), **summarize(scores)}
 
 
 def exact_interval(k, n):

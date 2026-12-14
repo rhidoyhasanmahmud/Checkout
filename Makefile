@@ -1,5 +1,5 @@
 export PATH := $(CURDIR)/node_modules/.bin:$(PATH)
-.PHONY: relay-test install zk-build contracts web-assets test benchmark deploy-all update-envs slither aderyn
+.PHONY: relay-test install zk-build contracts web-assets test benchmark benchmark-paired deploy-all update-envs slither aderyn
 
 install:
 	git submodule update --init --depth 1
@@ -32,6 +32,10 @@ benchmark: contracts
 	node evaluation/performance/local.mjs --benchmark
 	python3 evaluation/analyze.py performance evaluation/private/local.json
 	python3 evaluation/report.py --anvil evaluation/private/local.json
+
+benchmark-paired: contracts
+	node evaluation/performance/local.mjs --paired
+	python3 evaluation/report.py --paired evaluation/private/paired.json
 
 deploy-all: web-assets
 	@test -n "$(ACCOUNT)" || { echo "Set ACCOUNT to a local Foundry test keystore name"; exit 1; }

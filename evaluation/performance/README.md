@@ -13,6 +13,12 @@ The first command creates a new isolated Anvil process and writes the completed 
 
 [The generated measurement table](RESULTS.md) is the single summary for [Anvil](anvil.json) and [Chromium](browser.json). The host also ran build tasks. Do not pool this new run with the previous commit's measurements. These times are descriptive. Run `python3 evaluation/report.py --check` to verify the checked-in table. Use `python3 evaluation/report.py --anvil evaluation/private/local.json` to summarize a replication with the checked-in browser data.
 
+## Matched transaction intervals
+
+Run `make benchmark-paired` to write a fresh `evaluation/private/paired.json`. The [reference pairs](paired.json) use five warm-ups and 100 further disposable wallets on a separate local node. Each wallet receives seven units of the demo token, registers a commitment, designates the implementation and makes one sponsored transfer of all seven units. Both timers use the same send helper from before signing to the first successful receipt. Provisioning, proof generation, conversion, designation and the nonce and balance assertions are outside both timers. The script aborts on any failed check. No external account or RPC is needed.
+
+The within-wallet difference is calculated before taking its median. Registration is always first and owner-submitted. Payment is sponsor-submitted and drains this test balance. Sender, token storage transitions and order therefore differ from each other and from repeated payments in the original series. Do not pool these rows, subtract marginal medians or infer end-to-end speed. The one-million-unit transaction limit used by the local helper differs from the lower gas regression budgets checked after execution.
+
 ## Browser comparison
 
 With Python 3.12, Playwright 1.62.0 and cryptography 50.0.0, install the Playwright Chromium distribution or set CHROMIUM_PATH to a trusted headless shell. The reference used Chromium headless shell 141.0.7390.54. Run `python3 evaluation/performance/browser.py` from the project root after the web assets are built. The script intercepts requests, uses only local assets and saves a complete run to `evaluation/private/browser.json`. Rerun the report with `--browser evaluation/private/browser.json`.
