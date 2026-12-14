@@ -11,18 +11,17 @@ The first command creates a new isolated Anvil process and writes the completed 
 
 ## Reference run
 
-The figures below come from the checked-in JSON. The shared host was also running other build and verification tasks. These timings describe that run and cannot characterize public network latency.
+[The generated measurement table](RESULTS.md) is the single summary for [Anvil](anvil.json) and [Chromium](browser.json). The host also ran build tasks. Do not pool this new run with the previous commit's measurements. These times are descriptive. Run `python3 evaluation/report.py --check` to verify the checked-in table. Use `python3 evaluation/report.py --anvil evaluation/private/local.json` to summarize a replication with the checked-in browser data.
 
-| Measurement | n | Median ms | p95 ms | Median gas |
-| --- | ---: | ---: | ---: | ---: |
-| Local proof | 100 | 344.98 | 615.66 | — |
-| Separate off-chain verification | 100 | 10.12 | 27.00 | — |
-| Payment preparation through receipt | 100 | 367.48 | 660.78 | 279,027 |
-| Registration transaction | 100 | 16.94 | 27.25 | 291,914 |
-| Designation and check | 100 | 15.40 | 18.29 | 36,885 |
-| Mailbox binding | 100 | 13.84 | 16.05 | 67,633 |
-| Reset with mock evidence | 100 | 14.07 | 16.64 | 271,245 |
-| Repeated reset, reverted | 100 | 13.68 | 17.66 | 34,370 |
+## Browser comparison
+
+With Python 3.12, Playwright 1.62.0 and cryptography 50.0.0, install the Playwright Chromium distribution or set CHROMIUM_PATH to a trusted headless shell. The reference used Chromium headless shell 141.0.7390.54. Run `python3 evaluation/performance/browser.py` from the project root after the web assets are built. The script intercepts requests, uses only local assets and saves a complete run to `evaluation/private/browser.json`. Rerun the report with `--browser evaluation/private/browser.json`.
+
+Each of five warm-up and 100 measured pairs uses a fresh challenge shared by both components. The order alternates. The browser measures snarkjs fullProve, proof verification and a virtual CTAP2 WebAuthn assertion separately. Only assertion acquisition is timed. The harness checks challenge, origin, user presence and verification flags, RP ID hash, counter and ES256 signature. It excludes registration, verification time for the assertion, human interaction, the camera and network settlement. Comparing isolated components cannot determine which end-to-end workflow is faster.
+
+## Gas regression limits
+
+The earlier [calibration run](https://github.com/rhidoyhasanmahmud/Checkout/blob/bce399538747fc64ee67cb4514652394628ff0bc/evaluation/performance/anvil.json) provided the largest local gas value for each transaction. A 25% engineering allowance rounded upward to the next 10,000 gas gives the lifecycle ceilings. Retain the sponsor’s larger 400,000 payment cap. The allowance is a local regression rule, chosen after calibration. It is neither an economic threshold nor a network fee quote. [The report script](../report.py) checks every row, including the reverted reset.
 
 ## What was measured
 
@@ -35,3 +34,5 @@ The figures below come from the checked-in JSON. The shared host was also runnin
 ## External replication
 
 Record the commit, artifact hashes, block, `arbOSVersion`, contract bytecode, RPC region, wallet and browser versions, hardware, load, warm-up policy, failed submissions and confirmation depth. Run `node script/network.mjs` to capture network metadata. Provision new demo accounts and an explicit transaction budget separately. Use one monotonic clock for browser capture, local match, proof generation, relay round trip and displayed receipt. Log the first included block and the chosen finality criterion separately. Use the same timing boundaries for baselines. Separate a participant's time to compose and send email from DNS, proof and on-chain times. The local experiment supplies no browser-camera or public testnet latency estimates.
+
+See the separate [testnet simulation](NETWORK.md) for a pinned network observation.

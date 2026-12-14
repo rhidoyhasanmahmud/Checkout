@@ -1,0 +1,496 @@
+{
+  "files_summary": {
+    "total_source_units": 6,
+    "total_sloc": 289
+  },
+  "files_details": {
+    "files_details": [
+      {
+        "file_path": "src/Delegation.sol",
+        "n_sloc": 24
+      },
+      {
+        "file_path": "src/Registry.sol",
+        "n_sloc": 122
+      },
+      {
+        "file_path": "src/interfaces/IEmailProofVerifier.sol",
+        "n_sloc": 6
+      },
+      {
+        "file_path": "src/interfaces/IRegistry.sol",
+        "n_sloc": 18
+      },
+      {
+        "file_path": "src/interfaces/IVerifier.sol",
+        "n_sloc": 9
+      },
+      {
+        "file_path": "src/verifier.sol",
+        "n_sloc": 110
+      }
+    ]
+  },
+  "issue_count": {
+    "high": 3,
+    "low": 7
+  },
+  "high_issues": {
+    "issues": [
+      {
+        "title": "Contract locks Ether without a withdraw function",
+        "description": "It appears that the contract includes a payable function to accept Ether but lacks a corresponding function to withdraw it, which leads to the Ether being locked in the contract. To resolve this issue, please implement a public or external function that allows for the withdrawal of Ether from the contract.",
+        "detector_name": "contract-locks-ether",
+        "instances": [
+          {
+            "contract_path": "src/Delegation.sol",
+            "line_no": 10,
+            "src": "450:10",
+            "src_char": "450:10"
+          }
+        ]
+      },
+      {
+        "title": "Reentrancy: State change after external call",
+        "description": "Changing state after an external call can lead to re-entrancy attacks.Use the checks-effects-interactions pattern to avoid this issue.",
+        "detector_name": "reentrancy-state-change",
+        "instances": [
+          {
+            "contract_path": "src/Registry.sol",
+            "line_no": 64,
+            "src": "2605:107",
+            "src_char": "2605:107",
+            "hint": "State is changed at: `commitmentOf[msg.sender] = proof.commitment`"
+          }
+        ]
+      },
+      {
+        "title": "Yul block contains `return`",
+        "description": "This causes the transaction execution to halt, and nothing after that call will execute including code following the assembly block.",
+        "detector_name": "yul-return",
+        "instances": [
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 76,
+            "src": "4419:15",
+            "src_char": "4419:15"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 92,
+            "src": "4952:15",
+            "src_char": "4952:15"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 102,
+            "src": "5261:15",
+            "src_char": "5261:15"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 193,
+            "src": "8577:15",
+            "src_char": "8575:15"
+          }
+        ]
+      }
+    ]
+  },
+  "low_issues": {
+    "issues": [
+      {
+        "title": "Inconsistent uint256/uint (or) int256/int types",
+        "description": "Inconsistency in declaring uint256/uint (or) int256/int variables within a contract. Use explicit size declarations (uint256 or int256). Consider keeping the naming convention consistent in a given contract. Explicit size declarations are preferred (uint256, int256) over implicit ones (uint, int) to avoid confusion.",
+        "detector_name": "inconsistent-type-names",
+        "instances": [
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 71,
+            "src": "4161:3",
+            "src_char": "4161:3"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 71,
+            "src": "4186:3",
+            "src_char": "4186:3"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 71,
+            "src": "4208:3",
+            "src_char": "4208:3"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 71,
+            "src": "4230:11",
+            "src_char": "4230:11"
+          }
+        ]
+      },
+      {
+        "title": "Missing Inheritance",
+        "description": "There is an interface / abstract contract that is potentially missing (not included in) the inheritance of this contract.",
+        "detector_name": "missing-inheritance",
+        "instances": [
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 23,
+            "src": "840:15",
+            "src_char": "840:15",
+            "hint": "Is this contract supposed to implement an interface? Consider extending one of the following: IVerifier"
+          }
+        ]
+      },
+      {
+        "title": "PUSH0 Opcode",
+        "description": "Solc compiler version 0.8.20 switches the default target EVM version to Shanghai, which means that the generated bytecode will include PUSH0 opcodes. Be sure to select the appropriate EVM version in case you intend to deploy on a chain other than mainnet like L2 chains that may not support PUSH0, otherwise deployment of your contracts will fail.",
+        "detector_name": "push-zero-opcode",
+        "instances": [
+          {
+            "contract_path": "src/interfaces/IVerifier.sol",
+            "line_no": 2,
+            "src": "36:31",
+            "src_char": "36:31"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 21,
+            "src": "798:31",
+            "src_char": "798:31"
+          }
+        ]
+      },
+      {
+        "title": "State Change Without Event",
+        "description": "There are state variable changes in this function but no event is emitted. Consider emitting an event to enable offchain indexers to track the changes.",
+        "detector_name": "state-change-without-event",
+        "instances": [
+          {
+            "contract_path": "src/Registry.sol",
+            "line_no": 79,
+            "src": "3316:16",
+            "src_char": "3316:16"
+          }
+        ]
+      },
+      {
+        "title": "Unspecific Solidity Pragma",
+        "description": "Consider using a specific version of Solidity in your contracts instead of a wide version. For example, instead of `pragma solidity ^0.8.0;`, use `pragma solidity 0.8.0;`",
+        "detector_name": "unspecific-solidity-pragma",
+        "instances": [
+          {
+            "contract_path": "src/interfaces/IVerifier.sol",
+            "line_no": 2,
+            "src": "36:31",
+            "src_char": "36:31"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 21,
+            "src": "798:31",
+            "src_char": "798:31"
+          }
+        ]
+      },
+      {
+        "title": "Public Function Not Used Internally",
+        "description": "If a function is marked public but is not used internally, consider marking it as `external`.",
+        "detector_name": "unused-public-function",
+        "instances": [
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 71,
+            "src": "4132:11",
+            "src_char": "4132:11"
+          }
+        ]
+      },
+      {
+        "title": "Unused State Variable",
+        "description": "State variable appears to be unused. No analysis has been performed to see if any inline assembly references it. Consider removing this unused variable.",
+        "detector_name": "unused-state-variable",
+        "instances": [
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 25,
+            "src": "904:1",
+            "src_char": "904:1"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 27,
+            "src": "1034:1",
+            "src_char": "1034:1"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 30,
+            "src": "1170:6",
+            "src_char": "1170:6"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 31,
+            "src": "1280:6",
+            "src_char": "1280:6"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 32,
+            "src": "1389:6",
+            "src_char": "1389:6"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 33,
+            "src": "1498:6",
+            "src_char": "1498:6"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 34,
+            "src": "1607:6",
+            "src_char": "1607:6"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 35,
+            "src": "1717:6",
+            "src_char": "1717:6"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 36,
+            "src": "1827:7",
+            "src_char": "1827:7"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 37,
+            "src": "1937:7",
+            "src_char": "1937:7"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 38,
+            "src": "2047:7",
+            "src_char": "2047:7"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 39,
+            "src": "2156:7",
+            "src_char": "2156:7"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 40,
+            "src": "2265:7",
+            "src_char": "2265:7"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 41,
+            "src": "2375:7",
+            "src_char": "2375:7"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 42,
+            "src": "2485:7",
+            "src_char": "2485:7"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 43,
+            "src": "2593:7",
+            "src_char": "2593:7"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 46,
+            "src": "2707:4",
+            "src_char": "2707:4"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 47,
+            "src": "2813:4",
+            "src_char": "2813:4"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 49,
+            "src": "2925:4",
+            "src_char": "2925:4"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 50,
+            "src": "3031:4",
+            "src_char": "3031:4"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 52,
+            "src": "3143:4",
+            "src_char": "3143:4"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 53,
+            "src": "3250:4",
+            "src_char": "3250:4"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 55,
+            "src": "3361:4",
+            "src_char": "3361:4"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 56,
+            "src": "3468:4",
+            "src_char": "3468:4"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 58,
+            "src": "3579:4",
+            "src_char": "3579:4"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 59,
+            "src": "3686:4",
+            "src_char": "3686:4"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 61,
+            "src": "3798:4",
+            "src_char": "3798:4"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 62,
+            "src": "3904:4",
+            "src_char": "3904:4"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 66,
+            "src": "4036:3",
+            "src_char": "4036:3"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 67,
+            "src": "4065:8",
+            "src_char": "4065:8"
+          },
+          {
+            "contract_path": "src/verifier.sol",
+            "line_no": 69,
+            "src": "4102:8",
+            "src_char": "4102:8"
+          }
+        ]
+      }
+    ]
+  },
+  "detectors_used": [
+    "abi-encode-packed-hash-collision",
+    "arbitrary-transfer-from",
+    "assert-state-change",
+    "block-timestamp-deadline",
+    "boolean-equality",
+    "builtin-symbol-shadowing",
+    "centralization-risk",
+    "constant-function-changes-state",
+    "constant-function-contains-assembly",
+    "contract-locks-ether",
+    "costly-loop",
+    "dangerous-unary-operator",
+    "dead-code",
+    "delegate-call-unchecked-address",
+    "delegatecall-in-loop",
+    "delete-nested-mapping",
+    "deprecated-oz-function",
+    "division-before-multiplication",
+    "dynamic-array-length-assignment",
+    "ecrecover",
+    "empty-block",
+    "empty-require-revert",
+    "enumerable-loop-removal",
+    "eth-send-unchecked-address",
+    "experimental-encoder",
+    "function-initializing-state",
+    "function-pointer-in-constructor",
+    "function-selector-collision",
+    "inconsistent-type-names",
+    "incorrect-caret-operator",
+    "incorrect-erc20-interface",
+    "incorrect-erc721-interface",
+    "incorrect-shift-order",
+    "incorrect-use-of-modifier",
+    "internal-function-used-once",
+    "large-numeric-literal",
+    "literal-instead-of-constant",
+    "local-variable-shadowing",
+    "missing-inheritance",
+    "misused-boolean",
+    "modifier-used-only-once",
+    "msg-value-in-loop",
+    "multiple-constructors",
+    "multiple-placeholders",
+    "nested-struct-in-mapping",
+    "non-reentrant-not-first",
+    "out-of-order-retryable",
+    "pre-declared-local-variable-usage",
+    "push-zero-opcode",
+    "redundant-statement",
+    "reentrancy-state-change",
+    "require-revert-in-loop",
+    "return-bomb",
+    "reused-contract-name",
+    "rtlo",
+    "selfdestruct",
+    "signed-integer-storage-array",
+    "solmate-safe-transfer-lib",
+    "state-change-without-event",
+    "state-no-address-check",
+    "state-variable-could-be-constant",
+    "state-variable-could-be-immutable",
+    "state-variable-init-order",
+    "state-variable-read-external",
+    "state-variable-shadowing",
+    "storage-array-length-not-cached",
+    "storage-array-memory-edit",
+    "strict-equality-contract-balance",
+    "tautological-compare",
+    "tautology-or-contradiction",
+    "todo",
+    "tx-origin-used-for-auth",
+    "unchecked-low-level-call",
+    "unchecked-return",
+    "unchecked-send",
+    "uninitialized-local-variable",
+    "unprotected-initializer",
+    "unsafe-casting",
+    "unsafe-erc20-operation",
+    "unsafe-oz-erc721-mint",
+    "unspecific-solidity-pragma",
+    "unused-error",
+    "unused-import",
+    "unused-public-function",
+    "unused-state-variable",
+    "void-constructor",
+    "weak-randomness",
+    "yul-return"
+  ]
+}

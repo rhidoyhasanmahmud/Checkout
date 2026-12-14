@@ -1,11 +1,14 @@
 # Checkout
 
-Research prototype for a delegated token payment with local face matching, a PIN proof and an email-assisted PIN reset. Use disposable accounts and demo tokens only. This branch changes the circuit, verifier, contract ABIs, data storage and recovery protocol. It requires **new deployments and enrollment**. Do not reuse old addresses, approvals or credentials.
+Research prototype for a delegated token payment with local face matching, a PIN proof and an email-assisted PIN reset. Use disposable accounts and demo tokens only. This revision tightens the email prover policy. Deploy the new prover and its dependent contracts together. This branch changes the circuit, verifier, contract ABIs, data storage and recovery protocol. It requires **new deployments and enrollment**. Do not reuse old addresses, approvals or credentials.
 
 | Goal | Start here |
 | --- | --- |
 | Understand the protocol and its limits | [Protocol and threat model](PROTOCOL.md) |
 | Check implementation and evidence gaps | [Validation checklist](evaluation/VALIDATION.md) |
+| Reproduce the measurement table | [Component results and local gas limits](evaluation/performance/RESULTS.md) |
+| Verify chain support without a funded account | [Pinned Arbitrum Sepolia simulation](evaluation/performance/NETWORK.md) |
+| Prepare a future user study | [Study protocol and empty input files](evaluation/usability/STUDY.md) |
 | Run local measurements | [Performance and gas](evaluation/performance/README.md) |
 | Inspect verification, static findings and face matching | [Security checks](evaluation/security/README.md) |
 | Score a consented questionnaire | [SUS instructions](evaluation/usability/SUS.md) |
@@ -24,7 +27,7 @@ make benchmark
 
 The root npm lock includes Forge, Cast, Anvil, Circom and snarkjs. The dependency script downloads missing archives from the existing Soldeer lock and checks their SHA-256 values. The circuit build verifies the reference research key, regenerates the verifier and browser assets and checks six file hashes. The web build uses the compiled contract ABIs and same-origin Human.js models. Without a Dynamic environment ID it serves a configuration notice. The local tests need no wallet secrets, external RPC, face data or email service.
 
-`make test` includes the registry and delegation tests, real-verifier boundary checks, email contract tests, circuit and analysis checks, a real local EIP-7702 and Groth16 smoke test, and frontend type checking. The Anvil email approval is a test double. See the [raw local measurements](evaluation/performance/anvil.json) for the exact scope. Optional synthetic matching checks run with `npm --prefix frontend run test:biometric`.
+`make test` includes the registry and delegation tests, real-verifier boundary checks, email contract tests, circuit and analysis checks, a real local EIP-7702 and Groth16 smoke test, and frontend type checking. The Anvil email approval is a test double. See the [raw local measurements](evaluation/performance/anvil.json) for the exact scope. The table consistency check runs in the Python suite. Run `make relay-test` for a production build and the isolated HTTP test. Additional DKIM and browser checks have separate Python dependencies documented in the evaluation guides. Optional synthetic matching checks run with `npm --prefix frontend run test:biometric`.
 
 ## Configure the browser demo
 

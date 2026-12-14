@@ -100,3 +100,37 @@ contract RegistryProofTest is ProtocolFixture {
         assertEq(registry.commitmentOf(user), 10);
     }
 }
+
+/// Deliberately non-view double. The Registry's typed view interface must
+/// prevent even this implementation from persisting any write during reset.
+contract WritingEmailDouble {
+    mapping(address => bytes32) public walletToEmailHash;
+    mapping(address => uint256) public nonces;
+    uint256 public writes;
+
+    function bind(address wallet) external {
+        walletToEmailHash[wallet] = bytes32(uint256(1));
+    }
+
+    function approved(address, bytes32) external returns (bool) {
+        ++writes;
+        return true;
+    }
+}
+
+contract ReadOnlyApprovalTest is ProtocolFixture {
+    function testApprovalRunsInStaticContext() public {
+        WritingEmailDouble dependency = new WritingEmailDouble();
+        Registry target = new Registry(address(verifier), address(dependency), address(usdc));
+        dependency.bind(user);
+        vm.startPrank(user);
+        target.register(proof, deadline);
+        proof.commitment = 11;
+        vm.expectRevert();
+        target.recover{gas: 500000}(proof, deadline);
+        vm.stopPrank();
+        assertEq(dependency.writes(), 0);
+        assertEq(target.nextNonce(user), 1);
+        assertEq(target.commitmentOf(user), 10);
+    }
+}

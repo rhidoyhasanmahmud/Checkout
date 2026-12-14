@@ -28,7 +28,8 @@ const data = {
   blockNumber: String(blockNumber),
   blockHash: block.hash,
   timestamp: String(block.timestamp),
-  arbOSVersion: String(version),
+  arbSysVersion: String(version),
+  nitroArbOS: String(version - 55n),
   registry,
   delegate,
 };

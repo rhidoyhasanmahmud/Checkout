@@ -28,8 +28,6 @@ export default function LinkEmail() {
       if (!canConfirm) return;
       setLoading(true);
       setError("");
-      if (!/^[!-~]+@[a-zA-Z0-9.-]+$/.test(email1.trim()))
-        throw new Error("Enter an ASCII email address.");
       setTxHash(await bindEmail(primaryWallet, email1));
       setEmail1("");
       setEmail2("");
@@ -47,8 +45,8 @@ export default function LinkEmail() {
           <div className="text-center space-y-2">
             <h2 className="text-3xl font-bold text-gray-900">Link email (optional)</h2>
             <p className="text-gray-600">
-              Approve a device-blinded mailbox commitment from your wallet. You will need the same
-              browser for a PIN reset.
+              Approve a device-blinded mailbox commitment from your wallet. You will need the same browser for
+              a PIN reset.
             </p>
           </div>
 

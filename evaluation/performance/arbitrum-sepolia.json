@@ -1,0 +1,27 @@
+{
+  "chainId": 421614,
+  "blockNumber": 337417224,
+  "blockHash": "0x4b41fe948a475c122d1bfa100c03aca5952a1997afdf13f0aa54feef7af02c29",
+  "blockTime": "2026-12-13T15:47:39.000Z",
+  "arbSysVersion": 116,
+  "nitroArbOS": 61,
+  "router": {
+    "address": "0x7925a78734Fc7f2cb69d7E03d81467BB851f9Eb8",
+    "codeHash": "0xd9ca8bf4c9cd04ac24669c0fadfd57caec0449f5dc5a7f45a890b1c193655ad2"
+  },
+  "groth16": {
+    "address": "0x9AdE0B5F34402AeFdcBE1a8733d5995Ff827f586",
+    "codeHash": "0xc71171b92d8b5ca952fbbce8d4bee0ee40b1916d05165da9cc2b398ba250dc98"
+  },
+  "repository": {
+    "address": "0x0cFfdB4e737F00Ef57b4c61dBfBb334B3a416519",
+    "codeHash": "0x953e5da27343f969a941c8056da76a4617c87225b5b080b5843e018183463d90"
+  },
+  "simulatedRouterGetter": {
+    "authority": "fresh empty account",
+    "before": "0x",
+    "delegatedReturn": "0x9AdE0B5F34402AeFdcBE1a8733d5995Ff827f586",
+    "method": "eth_call with authorizationList",
+    "broadcast": false
+  }
+}

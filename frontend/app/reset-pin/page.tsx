@@ -9,6 +9,7 @@ import { emailAbi, proverAbi, registryAbi } from "@/lib/contracts";
 import { deleteProfile, loadProfile, newProfile, profileId, storeProfile } from "@/lib/device";
 
 type Session = {
+  binding: Hex;
   c: Awaited<ReturnType<typeof context>>;
   replacement: ReturnType<typeof newProfile>;
   proof: Proof;
@@ -47,7 +48,7 @@ export default function ResetPinPage() {
         functionName: "recoveryChallenge",
         args: [c.wallet, proof.commitment, c.deadline],
       });
-      setSession({ c, replacement, proof, challenge });
+      setSession({ c, replacement, proof, challenge, binding });
       setStatus("");
     } catch (e) {
       setStatus(e instanceof Error ? e.message : "Could not prepare reset.");
@@ -66,8 +67,7 @@ export default function ResetPinPage() {
     const reg = { address: c.registry, abi: registryAbi };
     try {
       const client = await signer(primaryWallet);
-      if (getAddress(client.account.address) !== getAddress(c.wallet))
-        throw new Error("Wallet changed.");
+      if (getAddress(client.account.address) !== getAddress(c.wallet)) throw new Error("Wallet changed.");
       const stillCurrent = async () => {
         const actual = await reader.readContract({
           ...reg,
@@ -78,9 +78,7 @@ export default function ResetPinPage() {
           throw new Error("Session expired.");
       };
       await stillCurrent();
-      if (
-        !(await reader.readContract({ ...email, functionName: "approved", args: [c.wallet, challenge] }))
-      ) {
+      if (!(await reader.readContract({ ...email, functionName: "approved", args: [c.wallet, challenge] }))) {
         setStatus("Requesting a DKIM proof…");
         const url = process.env.NEXT_PUBLIC_VLAYER_PROVER_URL;
         const dnsResolverUrl = process.env.NEXT_PUBLIC_VLAYER_DNS_URL;
@@ -105,6 +103,7 @@ export default function ResetPinPage() {
         if (
           evidence[0].seal.mode !== 0 ||
           getAddress(evidence[1]) !== getAddress(c.wallet) ||
+          evidence[2] !== session.binding ||
           evidence[3] !== challenge
         )
           throw new Error("Invalid evidence.");
@@ -148,8 +147,8 @@ export default function ResetPinPage() {
     <main className="mx-auto max-w-lg space-y-5 p-6 text-gray-900 bg-white">
       <h1 className="text-2xl font-semibold">Reset a forgotten PIN</h1>
       <p>
-        Keep this page open. This requires your enrolled browser, original wallet and linked email. It
-        cannot recover a private key.
+        Keep this page open. This requires your enrolled browser, original wallet and linked email. It cannot
+        recover a private key.
       </p>
       {!done && !session && (
         <>
@@ -189,8 +188,10 @@ export default function ResetPinPage() {
       {session && (
         <>
           <p>
-            From the linked account, send a plain-text email to yourself. Copy this exact line into both
-            the subject and body. Remove any signature. Download the received original as an .eml file.
+            From the linked account, send a plain-text email to yourself. Copy this exact line into both the
+            subject and body. Remove automatic footers. Download the original .eml file. Use a test provider
+            that signs the From and Subject headers and the complete body with an aligned RSA-SHA256 DKIM
+            signature.
           </p>
           <code className="block break-all rounded-lg bg-gray-100 p-3">
             Checkout reset {session.challenge}
@@ -202,17 +203,13 @@ export default function ResetPinPage() {
             Copy line
           </button>
           <p>
-            Expires at {new Date(Number(session.c.deadline) * 1000).toLocaleTimeString()}. A payment or
-            email change cancels it.
+            Expires at {new Date(Number(session.c.deadline) * 1000).toLocaleTimeString()}. A payment or email
+            change cancels it.
           </p>
-          <input
-            type="file"
-            accept=".eml,message/rfc822"
-            onChange={(e) => setFile(e.target.files?.[0])}
-          />
+          <input type="file" accept=".eml,message/rfc822" onChange={(e) => setFile(e.target.files?.[0])} />
           <p className="text-sm">
-            The configured prover receives the message and email blinding value. Use only a test mailbox.
-            Only submit a message created for this request.
+            The configured prover receives the message and email blinding value. Use only a test mailbox. Only
+            submit a message created for this request.
           </p>
           <button className={btn} disabled={busy || !file} onClick={finish}>
             Submit email and reset
