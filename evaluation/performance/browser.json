@@ -1,0 +1,618 @@
+{
+  "environment": {
+    "started": "2026-12-13T15:51:13.002736+00:00",
+    "chromium": "141.0.7390.54",
+    "playwright": "1.62.0",
+    "os": "Linux",
+    "kernel": "6.18.64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "logicalCPUs": 9,
+    "warmups": 5,
+    "runs": 100,
+    "network": "intercepted checkout.test, fresh headless profile",
+    "authenticator": "virtual CTAP2, automated presence and verification",
+    "zkeySha256": "62bbe336b54d514e31f6cd92596ae17b968bc6f214e36eda8d4ba178e8c8f1b4"
+  },
+  "samples": [
+    {
+      "run": 1,
+      "verifyMs": 9.799999999813735,
+      "proveMs": 176,
+      "virtualAssertionMs": 0.8000000002793968
+    },
+    {
+      "run": 2,
+      "virtualAssertionMs": 0.5,
+      "verifyMs": 10.799999999813735,
+      "proveMs": 174.20000000018626
+    },
+    {
+      "run": 3,
+      "verifyMs": 8.5,
+      "proveMs": 181.29999999981374,
+      "virtualAssertionMs": 0.8999999999068677
+    },
+    {
+      "run": 4,
+      "virtualAssertionMs": 0.5,
+      "verifyMs": 10.700000000186265,
+      "proveMs": 155
+    },
+    {
+      "run": 5,
+      "verifyMs": 7.600000000093132,
+      "proveMs": 160.6999999997206,
+      "virtualAssertionMs": 1
+    },
+    {
+      "run": 6,
+      "virtualAssertionMs": 0.39999999990686774,
+      "verifyMs": 8.099999999627471,
+      "proveMs": 260.3000000002794
+    },
+    {
+      "run": 7,
+      "verifyMs": 7.5,
+      "proveMs": 159.70000000018626,
+      "virtualAssertionMs": 1.8999999999068677
+    },
+    {
+      "run": 8,
+      "virtualAssertionMs": 0.7000000001862645,
+      "verifyMs": 16.299999999813735,
+      "proveMs": 156
+    },
+    {
+      "run": 9,
+      "verifyMs": 9,
+      "proveMs": 166.29999999981374,
+      "virtualAssertionMs": 0.8000000002793968
+    },
+    {
+      "run": 10,
+      "virtualAssertionMs": 0.40000000037252903,
+      "verifyMs": 7.599999999627471,
+      "proveMs": 176.40000000037253
+    },
+    {
+      "run": 11,
+      "verifyMs": 37.39999999990687,
+      "proveMs": 196.20000000018626,
+      "virtualAssertionMs": 0.7999999998137355
+    },
+    {
+      "run": 12,
+      "virtualAssertionMs": 0.39999999990686774,
+      "verifyMs": 8.899999999906868,
+      "proveMs": 178.60000000009313
+    },
+    {
+      "run": 13,
+      "verifyMs": 8,
+      "proveMs": 152,
+      "virtualAssertionMs": 0.900000000372529
+    },
+    {
+      "run": 14,
+      "virtualAssertionMs": 0.5,
+      "verifyMs": 8.200000000186265,
+      "proveMs": 146.79999999981374
+    },
+    {
+      "run": 15,
+      "verifyMs": 8,
+      "proveMs": 159.5,
+      "virtualAssertionMs": 0.8999999999068677
+    },
+    {
+      "run": 16,
+      "virtualAssertionMs": 0.6000000000931323,
+      "verifyMs": 14.600000000093132,
+      "proveMs": 147.29999999981374
+    },
+    {
+      "run": 17,
+      "verifyMs": 22.899999999906868,
+      "proveMs": 290.89999999990687,
+      "virtualAssertionMs": 1.3000000002793968
+    },
+    {
+      "run": 18,
+      "virtualAssertionMs": 0.39999999990686774,
+      "verifyMs": 8.399999999906868,
+      "proveMs": 162.60000000009313
+    },
+    {
+      "run": 19,
+      "verifyMs": 10.299999999813735,
+      "proveMs": 175.10000000009313,
+      "virtualAssertionMs": 1.1000000000931323
+    },
+    {
+      "run": 20,
+      "virtualAssertionMs": 0.39999999990686774,
+      "verifyMs": 15.600000000093132,
+      "proveMs": 167.10000000009313
+    },
+    {
+      "run": 21,
+      "verifyMs": 9.699999999720603,
+      "proveMs": 176.40000000037253,
+      "virtualAssertionMs": 1.1000000000931323
+    },
+    {
+      "run": 22,
+      "virtualAssertionMs": 0.7000000001862645,
+      "verifyMs": 7.600000000093132,
+      "proveMs": 164
+    },
+    {
+      "run": 23,
+      "verifyMs": 7.600000000093132,
+      "proveMs": 168,
+      "virtualAssertionMs": 0.8999999999068677
+    },
+    {
+      "run": 24,
+      "virtualAssertionMs": 0.5,
+      "verifyMs": 9.800000000279397,
+      "proveMs": 155.59999999962747
+    },
+    {
+      "run": 25,
+      "verifyMs": 7.900000000372529,
+      "proveMs": 183,
+      "virtualAssertionMs": 0.7999999998137355
+    },
+    {
+      "run": 26,
+      "virtualAssertionMs": 0.7999999998137355,
+      "verifyMs": 8.200000000186265,
+      "proveMs": 170.10000000009313
+    },
+    {
+      "run": 27,
+      "verifyMs": 30.899999999906868,
+      "proveMs": 280.39999999990687,
+      "virtualAssertionMs": 3.7000000001862645
+    },
+    {
+      "run": 28,
+      "virtualAssertionMs": 0.39999999990686774,
+      "verifyMs": 11.899999999906868,
+      "proveMs": 155.70000000018626
+    },
+    {
+      "run": 29,
+      "verifyMs": 18.600000000093132,
+      "proveMs": 183.1999999997206,
+      "virtualAssertionMs": 1
+    },
+    {
+      "run": 30,
+      "virtualAssertionMs": 0.5,
+      "verifyMs": 11,
+      "proveMs": 148
+    },
+    {
+      "run": 31,
+      "verifyMs": 7.800000000279397,
+      "proveMs": 160.6999999997206,
+      "virtualAssertionMs": 2.099999999627471
+    },
+    {
+      "run": 32,
+      "virtualAssertionMs": 0.6999999997206032,
+      "verifyMs": 13,
+      "proveMs": 197.70000000018626
+    },
+    {
+      "run": 33,
+      "verifyMs": 8.5,
+      "proveMs": 158.10000000009313,
+      "virtualAssertionMs": 1.7000000001862645
+    },
+    {
+      "run": 34,
+      "virtualAssertionMs": 0.6000000000931323,
+      "verifyMs": 9.099999999627471,
+      "proveMs": 158.3000000002794
+    },
+    {
+      "run": 35,
+      "verifyMs": 8.5,
+      "proveMs": 175.39999999990687,
+      "virtualAssertionMs": 0.7999999998137355
+    },
+    {
+      "run": 36,
+      "virtualAssertionMs": 0.39999999990686774,
+      "verifyMs": 7.7000000001862645,
+      "proveMs": 159.6999999997206
+    },
+    {
+      "run": 37,
+      "verifyMs": 8,
+      "proveMs": 158.5,
+      "virtualAssertionMs": 0.8999999999068677
+    },
+    {
+      "run": 38,
+      "virtualAssertionMs": 0.40000000037252903,
+      "verifyMs": 9.899999999906868,
+      "proveMs": 294.6999999997206
+    },
+    {
+      "run": 39,
+      "verifyMs": 9.5,
+      "proveMs": 183.1999999997206,
+      "virtualAssertionMs": 1.1000000000931323
+    },
+    {
+      "run": 40,
+      "virtualAssertionMs": 0.39999999990686774,
+      "verifyMs": 9.600000000093132,
+      "proveMs": 149.10000000009313
+    },
+    {
+      "run": 41,
+      "verifyMs": 8,
+      "proveMs": 191.1999999997206,
+      "virtualAssertionMs": 0.900000000372529
+    },
+    {
+      "run": 42,
+      "virtualAssertionMs": 0.6000000000931323,
+      "verifyMs": 8.299999999813735,
+      "proveMs": 139.5
+    },
+    {
+      "run": 43,
+      "verifyMs": 9.300000000279397,
+      "proveMs": 149,
+      "virtualAssertionMs": 1.1000000000931323
+    },
+    {
+      "run": 44,
+      "virtualAssertionMs": 0.2999999998137355,
+      "verifyMs": 8,
+      "proveMs": 165.1999999997206
+    },
+    {
+      "run": 45,
+      "verifyMs": 7.5,
+      "proveMs": 144.39999999990687,
+      "virtualAssertionMs": 0.8000000002793968
+    },
+    {
+      "run": 46,
+      "virtualAssertionMs": 0.5,
+      "verifyMs": 9.299999999813735,
+      "proveMs": 148.90000000037253
+    },
+    {
+      "run": 47,
+      "verifyMs": 8.800000000279397,
+      "proveMs": 163,
+      "virtualAssertionMs": 1.2999999998137355
+    },
+    {
+      "run": 48,
+      "virtualAssertionMs": 0.6999999997206032,
+      "verifyMs": 9.200000000186265,
+      "proveMs": 136.89999999990687
+    },
+    {
+      "run": 49,
+      "verifyMs": 10.899999999906868,
+      "proveMs": 169.70000000018626,
+      "virtualAssertionMs": 1.2999999998137355
+    },
+    {
+      "run": 50,
+      "virtualAssertionMs": 0.5,
+      "verifyMs": 11.100000000093132,
+      "proveMs": 212.20000000018626
+    },
+    {
+      "run": 51,
+      "verifyMs": 9,
+      "proveMs": 139.3000000002794,
+      "virtualAssertionMs": 0.8000000002793968
+    },
+    {
+      "run": 52,
+      "virtualAssertionMs": 0.6000000000931323,
+      "verifyMs": 8.800000000279397,
+      "proveMs": 160.29999999981374
+    },
+    {
+      "run": 53,
+      "verifyMs": 8.200000000186265,
+      "proveMs": 160.1999999997206,
+      "virtualAssertionMs": 0.7999999998137355
+    },
+    {
+      "run": 54,
+      "virtualAssertionMs": 0.40000000037252903,
+      "verifyMs": 8.799999999813735,
+      "proveMs": 194.79999999981374
+    },
+    {
+      "run": 55,
+      "verifyMs": 11.399999999906868,
+      "proveMs": 167,
+      "virtualAssertionMs": 0.8999999999068677
+    },
+    {
+      "run": 56,
+      "virtualAssertionMs": 0.6000000000931323,
+      "verifyMs": 7.7000000001862645,
+      "proveMs": 189.09999999962747
+    },
+    {
+      "run": 57,
+      "verifyMs": 10,
+      "proveMs": 172.3000000002794,
+      "virtualAssertionMs": 1.5
+    },
+    {
+      "run": 58,
+      "virtualAssertionMs": 0.7000000001862645,
+      "verifyMs": 9.399999999906868,
+      "proveMs": 162.90000000037253
+    },
+    {
+      "run": 59,
+      "verifyMs": 9.100000000093132,
+      "proveMs": 161.39999999990687,
+      "virtualAssertionMs": 1
+    },
+    {
+      "run": 60,
+      "virtualAssertionMs": 0.6000000000931323,
+      "verifyMs": 12.200000000186265,
+      "proveMs": 190.39999999990687
+    },
+    {
+      "run": 61,
+      "verifyMs": 15.5,
+      "proveMs": 207.10000000009313,
+      "virtualAssertionMs": 0.7999999998137355
+    },
+    {
+      "run": 62,
+      "virtualAssertionMs": 0.7000000001862645,
+      "verifyMs": 8.300000000279397,
+      "proveMs": 184.1999999997206
+    },
+    {
+      "run": 63,
+      "verifyMs": 9.199999999720603,
+      "proveMs": 160.89999999990687,
+      "virtualAssertionMs": 1.5
+    },
+    {
+      "run": 64,
+      "virtualAssertionMs": 0.8000000002793968,
+      "verifyMs": 8.200000000186265,
+      "proveMs": 153.6999999997206
+    },
+    {
+      "run": 65,
+      "verifyMs": 8,
+      "proveMs": 185.39999999990687,
+      "virtualAssertionMs": 0.8000000002793968
+    },
+    {
+      "run": 66,
+      "virtualAssertionMs": 0.7000000001862645,
+      "verifyMs": 8.100000000093132,
+      "proveMs": 161.1999999997206
+    },
+    {
+      "run": 67,
+      "verifyMs": 8.199999999720603,
+      "proveMs": 142.3000000002794,
+      "virtualAssertionMs": 0.8000000002793968
+    },
+    {
+      "run": 68,
+      "virtualAssertionMs": 0.6000000000931323,
+      "verifyMs": 9.200000000186265,
+      "proveMs": 149
+    },
+    {
+      "run": 69,
+      "verifyMs": 11.100000000093132,
+      "proveMs": 198.59999999962747,
+      "virtualAssertionMs": 1.3999999999068677
+    },
+    {
+      "run": 70,
+      "virtualAssertionMs": 0.7000000001862645,
+      "verifyMs": 9.700000000186265,
+      "proveMs": 147.89999999990687
+    },
+    {
+      "run": 71,
+      "verifyMs": 13.300000000279397,
+      "proveMs": 261.5,
+      "virtualAssertionMs": 10.600000000093132
+    },
+    {
+      "run": 72,
+      "virtualAssertionMs": 1.1000000000931323,
+      "verifyMs": 20.90000000037253,
+      "proveMs": 240.6999999997206
+    },
+    {
+      "run": 73,
+      "verifyMs": 9.700000000186265,
+      "proveMs": 178.5,
+      "virtualAssertionMs": 2.5
+    },
+    {
+      "run": 74,
+      "virtualAssertionMs": 0.6000000000931323,
+      "verifyMs": 8.299999999813735,
+      "proveMs": 150.29999999981374
+    },
+    {
+      "run": 75,
+      "verifyMs": 9.199999999720603,
+      "proveMs": 182.5,
+      "virtualAssertionMs": 1.3000000002793968
+    },
+    {
+      "run": 76,
+      "virtualAssertionMs": 0.6000000000931323,
+      "verifyMs": 14.299999999813735,
+      "proveMs": 155.10000000009313
+    },
+    {
+      "run": 77,
+      "verifyMs": 8.5,
+      "proveMs": 178.79999999981374,
+      "virtualAssertionMs": 1.2999999998137355
+    },
+    {
+      "run": 78,
+      "virtualAssertionMs": 0.599999999627471,
+      "verifyMs": 10.100000000093132,
+      "proveMs": 153.5
+    },
+    {
+      "run": 79,
+      "verifyMs": 9.199999999720603,
+      "proveMs": 150.70000000018626,
+      "virtualAssertionMs": 1.2999999998137355
+    },
+    {
+      "run": 80,
+      "virtualAssertionMs": 0.8000000002793968,
+      "verifyMs": 19.600000000093132,
+      "proveMs": 172.5
+    },
+    {
+      "run": 81,
+      "verifyMs": 10.5,
+      "proveMs": 160.29999999981374,
+      "virtualAssertionMs": 1.1000000000931323
+    },
+    {
+      "run": 82,
+      "virtualAssertionMs": 0.39999999990686774,
+      "verifyMs": 9.299999999813735,
+      "proveMs": 307.3000000002794
+    },
+    {
+      "run": 83,
+      "verifyMs": 9.199999999720603,
+      "proveMs": 190.20000000018626,
+      "virtualAssertionMs": 1.5
+    },
+    {
+      "run": 84,
+      "virtualAssertionMs": 0.6999999997206032,
+      "verifyMs": 7.7000000001862645,
+      "proveMs": 187.5
+    },
+    {
+      "run": 85,
+      "verifyMs": 9.900000000372529,
+      "proveMs": 167.89999999990687,
+      "virtualAssertionMs": 0.7999999998137355
+    },
+    {
+      "run": 86,
+      "virtualAssertionMs": 0.5,
+      "verifyMs": 8.099999999627471,
+      "proveMs": 147.8000000002794
+    },
+    {
+      "run": 87,
+      "verifyMs": 8.799999999813735,
+      "proveMs": 154.10000000009313,
+      "virtualAssertionMs": 1.3999999999068677
+    },
+    {
+      "run": 88,
+      "virtualAssertionMs": 0.6000000000931323,
+      "verifyMs": 9.600000000093132,
+      "proveMs": 172.3000000002794
+    },
+    {
+      "run": 89,
+      "verifyMs": 8.800000000279397,
+      "proveMs": 199.5,
+      "virtualAssertionMs": 1.099999999627471
+    },
+    {
+      "run": 90,
+      "virtualAssertionMs": 0.5,
+      "verifyMs": 7.899999999906868,
+      "proveMs": 217.5
+    },
+    {
+      "run": 91,
+      "verifyMs": 10.100000000093132,
+      "proveMs": 160.5,
+      "virtualAssertionMs": 0.8999999999068677
+    },
+    {
+      "run": 92,
+      "virtualAssertionMs": 0.5,
+      "verifyMs": 7.900000000372529,
+      "proveMs": 317.6999999997206
+    },
+    {
+      "run": 93,
+      "verifyMs": 8.399999999906868,
+      "proveMs": 153.90000000037253,
+      "virtualAssertionMs": 1.1999999997206032
+    },
+    {
+      "run": 94,
+      "virtualAssertionMs": 0.5,
+      "verifyMs": 10.899999999906868,
+      "proveMs": 177.60000000009313
+    },
+    {
+      "run": 95,
+      "verifyMs": 8.300000000279397,
+      "proveMs": 151.89999999990687,
+      "virtualAssertionMs": 1
+    },
+    {
+      "run": 96,
+      "virtualAssertionMs": 0.39999999990686774,
+      "verifyMs": 8.199999999720603,
+      "proveMs": 171.70000000018626
+    },
+    {
+      "run": 97,
+      "verifyMs": 11,
+      "proveMs": 143.5,
+      "virtualAssertionMs": 0.7999999998137355
+    },
+    {
+      "run": 98,
+      "virtualAssertionMs": 0.6000000000931323,
+      "verifyMs": 8.200000000186265,
+      "proveMs": 143.39999999990687
+    },
+    {
+      "run": 99,
+      "verifyMs": 8,
+      "proveMs": 143.1999999997206,
+      "virtualAssertionMs": 0.8999999999068677
+    },
+    {
+      "run": 100,
+      "virtualAssertionMs": 0.6999999997206032,
+      "verifyMs": 8.599999999627471,
+      "proveMs": 141.90000000037253
+    }
+  ]
+}

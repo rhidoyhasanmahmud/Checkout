@@ -14,6 +14,7 @@ import {
 import { arbitrumSepolia } from "viem/chains";
 import { registryAbi, emailAbi } from "./contracts";
 import { loadProfile, profileId } from "./device";
+import { checkCooldown, normalizeMailbox, recordPinResult } from "./session.mjs";
 import { operationDigest, toSolidity, witness } from "./protocol.mjs";
 
 export const chain = arbitrumSepolia;
@@ -65,12 +66,7 @@ export async function context(wallet: Address, seconds = 180) {
     reader.readContract({ ...reg, functionName: "nextNonce", args: [wallet] }),
     reader.readContract({ ...reg, functionName: "commitmentOf", args: [wallet] }),
   ]);
-  if (
-    chainId !== chain.id ||
-    delegation !== cfg.delegation ||
-    token !== cfg.token ||
-    email !== cfg.email
-  )
+  if (chainId !== chain.id || delegation !== cfg.delegation || token !== cfg.token || email !== cfg.email)
     throw new Error("Network or contract configuration mismatch.");
   return {
     ...cfg,
@@ -86,8 +82,7 @@ export async function context(wallet: Address, seconds = 180) {
 export async function installed(wallet: Address, delegation: Address) {
   const code = await reader.getCode({ address: wallet });
   return (
-    (code ?? "0x") ===
-    (delegation === zeroAddress ? "0x" : "0xef0100" + delegation.slice(2).toLowerCase())
+    (code ?? "0x") === (delegation === zeroAddress ? "0x" : "0xef0100" + delegation.slice(2).toLowerCase())
   );
 }
 
@@ -163,6 +158,7 @@ export async function prove(
   action: "register" | "reset" | "pay",
   payment?: { token: Address; recipient: Address; amount: bigint },
 ) {
+  if (action === "pay") checkCooldown(sessionStorage, Date.now());
   const digest = operationDigest(c, action, payment);
   const snark = await loadProver();
   const result = await snark.groth16.fullProve(
@@ -171,8 +167,11 @@ export async function prove(
     "/zk/pinVerification.zkey",
   );
   const proof = toSolidity(result) as unknown as Proof;
-  if (action === "pay" && proof.commitment !== c.commitment)
-    throw new Error("Invalid PIN or device profile.");
+  if (action === "pay") {
+    const correct = proof.commitment === c.commitment;
+    recordPinResult(sessionStorage, correct, Date.now());
+    if (!correct) throw new Error("Invalid PIN or device profile.");
+  }
   return proof;
 }
 
@@ -185,7 +184,7 @@ export async function bindEmail(primary: Parameters<typeof signer>[0], mailbox: 
     encodeAbiParameters(parseAbiParameters("address,bytes32,string"), [
       c.wallet,
       blind,
-      mailbox.trim().toLowerCase(),
+      normalizeMailbox(mailbox),
     ]),
   );
   return confirmed(

@@ -5,9 +5,10 @@ import { encodeFunctionData, getAddress, parseEventLogs } from "viem";
 import { context, installed, prove, reader, required } from "@/lib/checkout";
 import { delegationAbi } from "@/lib/contracts";
 import { loadProfile } from "@/lib/device";
+import { requireCurrentMatch } from "@/lib/session.mjs";
 import { cosine, threshold } from "@/lib/match.mjs";
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Product = {
@@ -38,6 +39,7 @@ export default function ExampleApp() {
   const [message, setMessage] = useState("");
   const [showScanner, setShowScanner] = useState(false);
   const [identifiedWallet, setIdentifiedWallet] = useState<`0x${string}` | null>(null);
+  const match = useRef<{ profile: string; at: number } | null>(null);
   const { primaryWallet } = useDynamicContext();
   const [pin, setPin] = useState<string>("");
   const [txHash, setTxHash] = useState<string>("");
@@ -79,6 +81,8 @@ export default function ExampleApp() {
 
   async function onCheckout() {
     try {
+      match.current = null;
+      setIdentifiedWallet(null);
       setCheckingOut(true);
       setMessage("");
       setModalError("");
@@ -91,8 +95,7 @@ export default function ExampleApp() {
   }
 
   const FaceCapture = useMemo(
-    () =>
-      dynamic(() => import("@/components/face/FaceCapture").then((m) => m.FaceCapture), { ssr: false }),
+    () => dynamic(() => import("@/components/face/FaceCapture").then((m) => m.FaceCapture), { ssr: false }),
     [],
   );
 
@@ -107,6 +110,7 @@ export default function ExampleApp() {
         setNoWalletFound(true);
         return;
       }
+      match.current = { profile: c.profile, at: performance.now() };
       setIdentifiedWallet(wallet);
       setMessage("");
     } catch (e) {
@@ -122,8 +126,15 @@ export default function ExampleApp() {
       if (!primaryWallet || getAddress(primaryWallet.address) !== identifiedWallet)
         throw new Error("Wallet changed.");
       const c = await context(identifiedWallet);
-      if (!(await installed(c.wallet, c.delegation)))
-        throw new Error("Enable delegation on the dashboard.");
+      try {
+        requireCurrentMatch(match.current, c.profile, performance.now());
+      } catch (error) {
+        match.current = null;
+        setIdentifiedWallet(null);
+        setMessage("Scan again to continue.");
+        throw error;
+      }
+      if (!(await installed(c.wallet, c.delegation))) throw new Error("Enable delegation on the dashboard.");
       const recipient = required(process.env.NEXT_PUBLIC_MERCHANT_ADDRESS, "merchant");
       const payment = {
         token: c.token,
@@ -156,6 +167,7 @@ export default function ExampleApp() {
           e.args.token === c.token,
       );
       if (!paid || receipt.status !== "success") throw new Error("Unable to confirm the payment event.");
+      match.current = null;
       setTxHash(result.hash);
       setCart([]);
     } catch (e) {
@@ -309,9 +321,7 @@ export default function ExampleApp() {
               ) : !identifiedWallet ? (
                 noWalletFound ? (
                   <div className="flex flex-col items-center gap-4">
-                    <div className="text-sm text-gray-700">
-                      No match on this device. Please try again.
-                    </div>
+                    <div className="text-sm text-gray-700">No match on this device. Please try again.</div>
                     <div className="flex items-center gap-3">
                       <button
                         className="rounded-lg border border-gray-300 px-4 py-2 text-gray-700"
@@ -334,10 +344,7 @@ export default function ExampleApp() {
                   <div className="flex flex-col items-center gap-4">
                     <FaceCapture onCaptured={handleCaptured} />
                     <p role="status">{message}</p>
-                    <button
-                      className="text-sm text-gray-600 underline"
-                      onClick={() => setShowScanner(false)}
-                    >
+                    <button className="text-sm text-gray-600 underline" onClick={() => setShowScanner(false)}>
                       Cancel
                     </button>
                   </div>
@@ -352,9 +359,7 @@ export default function ExampleApp() {
                     <div className="text-sm text-gray-600">Amount</div>
                     <div className="font-semibold">
                       {currency(cartTotalCents)} (test USDC)
-                      <p className="text-xs break-all">
-                        Merchant {process.env.NEXT_PUBLIC_MERCHANT_ADDRESS}
-                      </p>
+                      <p className="text-xs break-all">Merchant {process.env.NEXT_PUBLIC_MERCHANT_ADDRESS}</p>
                       <p className="text-xs break-all">
                         Token {process.env.NEXT_PUBLIC_PAYMENT_TOKEN_ADDRESS}
                       </p>
@@ -362,6 +367,10 @@ export default function ExampleApp() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Enter your PIN</label>
+                    <p className="text-xs text-gray-600">
+                      This local match lasts one minute. Five incorrect attempts pause this tab for 30
+                      seconds.
+                    </p>
                     <input
                       type="password"
                       inputMode="numeric"

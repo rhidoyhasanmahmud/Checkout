@@ -36,3 +36,47 @@ test("circuit rejects out-of-range PINs and device secrets independently of the 
   ])
     await assert.rejects(calc(patch));
 });
+
+import {
+  checkCooldown,
+  normalizeMailbox,
+  recordPinResult,
+  requireCurrentMatch,
+} from "../frontend/lib/session.mjs";
+
+test("a local match expires and cannot follow a profile change", () => {
+  const match = { profile: "a", at: 10 };
+  requireCurrentMatch(match, "a", 60009);
+  for (const [id, now] of [
+    ["a", 60010],
+    ["b", 11],
+    ["a", 9],
+  ])
+    assert.throws(() => requireCurrentMatch(match, id, now));
+  assert.throws(() => requireCurrentMatch(null, "a", 10));
+});
+
+test("UI cooldown follows five consecutive mismatches and resets", () => {
+  const state = new Map();
+  const storage = {
+    getItem: (k) => state.get(k),
+    setItem: (k, v) => state.set(k, v),
+    removeItem: (k) => state.delete(k),
+  };
+  for (let i = 0; i < 5; i++) {
+    checkCooldown(storage, 100);
+    recordPinResult(storage, false, 100);
+  }
+  assert.throws(() => checkCooldown(storage, 30099), /Wait/);
+  checkCooldown(storage, 30100);
+  assert.equal(state.size, 0);
+  recordPinResult(storage, false, 31000);
+  recordPinResult(storage, true, 31001);
+  assert.equal(state.size, 0);
+});
+
+test("mailbox canonicalization rejects ambiguous and unsupported addresses", () => {
+  assert.equal(normalizeMailbox(" First.Last+demo@Example.ORG "), "first.last+demo@example.org");
+  for (const value of ["a@b@c.org", "name @x.org", "a@.org", "ü@x.org", "a@x..org", "a@-x.org", "a..b@x.org"])
+    assert.throws(() => normalizeMailbox(value));
+});

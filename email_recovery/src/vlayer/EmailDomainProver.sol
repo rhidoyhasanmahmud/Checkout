@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.21;
 
+import {SignedHeaders} from "./SignedHeaders.sol";
 import {Strings} from "@openzeppelin-contracts-5.0.1/utils/Strings.sol";
 import {Proof} from "vlayer-0.1.0/Proof.sol";
 import {Prover} from "vlayer-0.1.0/Prover.sol";
@@ -14,13 +15,38 @@ contract EmailDomainProver is Prover {
         view
         returns (Proof memory, address, bytes32, bytes32)
     {
+        if (bytes(raw.email).length > 512000) revert SignedHeaders.InvalidEnvelope();
         VerifiedEmail memory email = raw.verify();
-        bytes32 binding = checkMessage(email, wallet, challenge, blind);
+        bytes32 binding = checkSignedMessage(bytes(raw.email), email, wallet, challenge, blind);
         return (proof(), wallet, binding, challenge);
     }
 
-    // Exact ASCII message in the subject AND plain-text body. The email service
-    // must validate DKIM coverage, sender alignment and the entire body.
+    function checkSignedMessage(
+        bytes calldata raw,
+        VerifiedEmail memory email,
+        address wallet,
+        bytes32 challenge,
+        bytes32 blind
+    ) public pure returns (bytes32) {
+        bytes32 binding = checkMessage(email, wallet, challenge, blind);
+        bytes memory from = bytes(email.from);
+        uint256 start = 0;
+        for (uint256 i; i < from.length; ++i) {
+            if (from[i] == "@") {
+                if (i == 0 || start != 0) revert SignedHeaders.InvalidEnvelope();
+                start = i + 1;
+            }
+        }
+        if (start == 0 || start >= from.length) revert SignedHeaders.InvalidEnvelope();
+        bytes memory domain = new bytes(from.length - start);
+        for (uint256 i; i < domain.length; ++i) {
+            domain[i] = from[i + start];
+        }
+        SignedHeaders.check(raw, domain);
+        return binding;
+    }
+
+    // Exact ASCII challenge in both the decoded subject and plain-text body.
     function checkMessage(VerifiedEmail memory email, address wallet, bytes32 challenge, bytes32 blind)
         public
         pure
